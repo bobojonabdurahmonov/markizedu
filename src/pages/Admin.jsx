@@ -13,29 +13,35 @@ export default function Admin() {
 
   async function handleLogin(e) {
     e.preventDefault();
-
+  
     setError("");
     setLoading(true);
-
+  
     try {
       const response = await api.post("/auth/login/", {
         username: username.trim(),
         password,
       });
-
+  
       const { access, refresh } = response.data;
-
-      // JWT tokenlarni saqlaymiz
-      sessionStorage.setItem("adminAccessToken", access);
-      sessionStorage.setItem("adminRefreshToken", refresh);
-
-      // Admin login bo'lganini frontend uchun ham belgilaymiz
+  
+      localStorage.setItem("access", access);
+      localStorage.setItem("refresh", refresh);
+  
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          username: username.trim(),
+          isAdmin: true,
+        })
+      );
+  
       sessionStorage.setItem("adminLoggedIn", "true");
-
+  
       navigate("/admin/panel", { replace: true });
     } catch (err) {
       console.error("Admin login error:", err);
-
+  
       if (err.response?.status === 401) {
         setError("Login yoki parol noto‘g‘ri.");
       } else {
