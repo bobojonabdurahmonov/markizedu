@@ -315,14 +315,27 @@ export default function TestPage() {
   }
 
   useEffect(() => {
-    if (!started || loading || result || remaining <= 0) return;
+    if (!started || loading || result) return;
 
     const timer = setInterval(() => {
-      setRemaining((prev) => Math.max(0, prev - 1));
+      setRemaining((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+
+          // Vaqt tugashi bilan avtomatik submit
+          setTimeout(() => {
+            submitTestRef.current?.();
+          }, 0);
+
+          return 0;
+        }
+
+        return prev - 1;
+      });
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [started, loading, result, remaining > 0]);
+  }, [started, loading, result]);
 
 
   function formatTime(seconds) {
@@ -905,7 +918,7 @@ export default function TestPage() {
           <button
             className="submit-test-button"
             onClick={submitTest}
-            disabled={submitting || remaining === 0}
+            disabled={submitting}
           >
             {submitting ? "Submitting..." : "Submit Test"}
             <span> →</span>
