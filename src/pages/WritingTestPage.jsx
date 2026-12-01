@@ -74,12 +74,8 @@ export default function WritingTestPage() {
   const [fullscreenWarnings, setFullscreenWarnings] =
     useState(0);
 
-  const [fullscreenWarningVisible, setFullscreenWarningVisible] =
-    useState(false);
-
-  const [fullscreenWarningMessage, setFullscreenWarningMessage] =
-    useState("");
-
+  const [fullscreenExitLogs, setFullscreenExitLogs] =
+    useState([]);
 
   // =====================================================
   // RESULT
@@ -100,6 +96,10 @@ export default function WritingTestPage() {
   const isSubmittingRef = useRef(false);
 
   const fullscreenWarningsRef = useRef(0);
+
+  const outsideSinceRef = useRef(null);
+
+  const exitNumberRef = useRef(0);
 
 
   // =====================================================
@@ -300,8 +300,35 @@ export default function WritingTestPage() {
   // SUBMIT WRITING
   // =====================================================
 
+  function finishFullscreenExitLog() {
+    if (outsideSinceRef.current === null) {
+      return;
+    }
+
+    const duration = Math.max(
+      0,
+      Math.round(
+        (Date.now() - outsideSinceRef.current) / 1000
+      )
+    );
+
+    const currentId = exitNumberRef.current;
+
+    setFullscreenExitLogs((prev) =>
+      prev.map((item) =>
+        item.id === currentId
+          ? {
+              ...item,
+              seconds: duration,
+              finished: true,
+            }
+          : item
+      )
+    );
+
+    outsideSinceRef.current = null;
+  }
   async function submitWriting(autoSubmit = false) {
-    // Bir vaqtning o'zida ikkita submit bo'lishining oldini olamiz
     if (
       !attemptId ||
       submitting ||
@@ -311,13 +338,39 @@ export default function WritingTestPage() {
       return;
     }
 
-    // Oddiy submit bo'lsa bo'sh javobga ruxsat yo'q
     if (!answer.trim() && !autoSubmit) {
-      setSubmitError(
-        "Writing matnini kiriting."
+      setSubmitError("Writing matnini kiriting.");
+      return;
+    }
+
+    // Loglarni API yuborishdan OLDIN tayyorlaymiz
+    const logsToSend = fullscreenExitLogs.map((item) => ({
+      ...item,
+    }));
+
+    // Agar hozir fullscreen tashqarisida bo'lsa,
+    // oxirgi chiqish vaqtini ham hisoblaymiz
+    if (outsideSinceRef.current !== null) {
+      const duration = Math.max(
+        0,
+        Math.round(
+          (Date.now() - outsideSinceRef.current) / 1000
+        )
       );
 
-      return;
+      const currentId = exitNumberRef.current;
+
+      const existingIndex = logsToSend.findIndex(
+        (item) => item.id === currentId
+      );
+
+      if (existingIndex !== -1) {
+        logsToSend[existingIndex] = {
+          ...logsToSend[existingIndex],
+          seconds: duration,
+          finished: true,
+        };
+      }
     }
 
     isSubmittingRef.current = true;
@@ -332,17 +385,20 @@ export default function WritingTestPage() {
         `writing/attempts/${attemptId}/submit/`,
         {
           answer: answer.trim(),
+          fullscreen_exit_logs: logsToSend,
         }
       );
 
-      // Submitdan keyin fullscreen'dan chiqamiz
+      outsideSinceRef.current = null;
+
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+
       await exitFullscreen();
 
       setSubmittedResult({
         ...response.data,
-
-        // Backend true qaytarsa ham,
-        // frontend automatic submit bo'lsa ham true
         submitted_automatically:
           autoSubmit ||
           response.data.submitted_automatically ||
@@ -356,9 +412,9 @@ export default function WritingTestPage() {
         error.response?.data || error.message
       );
 
-      // Submit xato bo'lsa yana urinib ko'rish mumkin
       isSubmittingRef.current = false;
       submittedRef.current = false;
+
       setSubmitting(false);
 
       if (autoSubmit) {
@@ -435,73 +491,48 @@ export default function WritingTestPage() {
   // FULLSCREEN MONITOR
   // =====================================================
 
-  useEffect(() => {
-    if (!attemptId || submittedResult) {
-      return;
-    }
+ useEffect(() => {
+  if (!attemptId || submittedResult) {
+    return;
+  }
 
-    function handleFullscreenChange() {
-      // Test allaqachon tugagan bo'lsa
+  function handleFullscreenChange() {
       if (
         submittedRef.current ||
-        isSubmittingRef.current ||
-        submittedResult
+        isSubmittingRef.current
       ) {
         return;
       }
 
-      // User fullscreen ichida
+      // Fullscreen'ga qaytganida
       if (document.fullscreenElement) {
-        setFullscreenWarningVisible(false);
+        finishFullscreenExitLog();
         return;
       }
 
-      // ================================================
-      // USER FULLSCREEN'DAN CHIQDI
-      // ================================================
+      // Bir chiqishni ikki marta hisoblamaslik
+      if (outsideSinceRef.current !== null) {
+        return;
+      }
 
       const nextCount =
         fullscreenWarningsRef.current + 1;
 
-      fullscreenWarningsRef.current =
-        nextCount;
+      fullscreenWarningsRef.current = nextCount;
+      exitNumberRef.current = nextCount;
+      outsideSinceRef.current = Date.now();
 
       setFullscreenWarnings(nextCount);
 
-      // ================================================
-      // 3-MARTA
-      // ================================================
-
-      if (nextCount >= 3) {
-        setFullscreenWarningVisible(false);
-
-        // Avtomatik submit
-        submitWriting(true);
-
-        return;
-      }
-
-      // ================================================
-      // 1-MARTA
-      // ================================================
-
-      if (nextCount === 1) {
-        setFullscreenWarningMessage(
-          "Fullscreen rejimidan chiqdingiz. Sizda yana 2 ta imkoniyat bor."
-        );
-      }
-
-      // ================================================
-      // 2-MARTA
-      // ================================================
-
-      if (nextCount === 2) {
-        setFullscreenWarningMessage(
-          "Fullscreen rejimidan yana chiqdingiz. Yana bir marta chiqsangiz, test avtomatik topshiriladi."
-        );
-      }
-
-      setFullscreenWarningVisible(true);
+      setFullscreenExitLogs((prev) => [
+        ...prev,
+        {
+          id: nextCount,
+          seconds: 0,
+          finished: false,
+          time: new Date().toLocaleTimeString(),
+        },
+      ]);
     }
 
     document.addEventListener(
@@ -515,21 +546,13 @@ export default function WritingTestPage() {
         handleFullscreenChange
       );
     };
-  }, [
-    attemptId,
-    submittedResult,
-  ]);
+  }, [attemptId, submittedResult]);
 
 
   // =====================================================
   // FULLSCREEN WARNING
   // =====================================================
 
-  async function handleReturnToFullscreen() {
-    setFullscreenWarningVisible(false);
-
-    await enterFullscreen();
-  }
 
 
   // =====================================================
@@ -705,9 +728,7 @@ export default function WritingTestPage() {
 
           {submittedResult.submitted_automatically && (
             <div className="writing-auto-message">
-              ⏱ Vaqt tugagani yoki fullscreen
-              qoidasi buzilgani sababli test
-              avtomatik yuborildi.
+              ⏱ Vaqt tugagani sababli test avtomatik yuborildi.
             </div>
           )}
 
@@ -1196,74 +1217,6 @@ export default function WritingTestPage() {
           FULLSCREEN WARNING MODAL
       ================================================= */}
 
-      {fullscreenWarningVisible && (
-        <div className="fullscreen-warning-overlay">
-
-          <div className="fullscreen-warning-modal">
-
-            <div className="fullscreen-warning-icon">
-              ⚠️
-            </div>
-
-            <h2>
-              Fullscreen rejimi
-            </h2>
-
-            <p>
-              {fullscreenWarningMessage}
-            </p>
-
-
-            {/* ATTEMPT CIRCLES */}
-
-            <div className="fullscreen-warning-count">
-
-              <span
-                className={
-                  fullscreenWarnings >= 1
-                    ? "used"
-                    : ""
-                }
-              >
-                1
-              </span>
-
-              <span
-                className={
-                  fullscreenWarnings >= 2
-                    ? "used"
-                    : ""
-                }
-              >
-                2
-              </span>
-
-              <span
-                className={
-                  fullscreenWarnings >= 3
-                    ? "used danger"
-                    : ""
-                }
-              >
-                3
-              </span>
-
-            </div>
-
-
-            <button
-              className="fullscreen-warning-button"
-              onClick={
-                handleReturnToFullscreen
-              }
-            >
-              Fullscreen'ga qaytish
-            </button>
-
-          </div>
-
-        </div>
-      )}
 
     </div>
   );
