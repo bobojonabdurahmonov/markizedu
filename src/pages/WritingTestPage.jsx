@@ -88,6 +88,8 @@ export default function WritingTestPage() {
   const [submittedResult, setSubmittedResult] =
     useState(null);
 
+  const [fullscreenExitLogs, setFullscreenExitLogs] = useState([]);
+
 
   // =====================================================
   // REFS
