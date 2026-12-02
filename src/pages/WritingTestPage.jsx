@@ -71,11 +71,15 @@ export default function WritingTestPage() {
   // FULLSCREEN WARNINGS
   // =====================================================
 
-  const [fullscreenWarnings, setFullscreenWarnings] =
-    useState(0);
+  const warningStorageKey = `writing_fullscreen_warnings_${attemptId || testId}`;
 
-  const [fullscreenExitLogs, setFullscreenExitLogs] =
-    useState([]);
+  const [fullscreenWarnings, setFullscreenWarnings] = useState(() => {
+    return Number(sessionStorage.getItem(
+      `writing_fullscreen_warnings_${testId}`
+    )) || 0;
+  });
+  
+  const fullscreenWarningsRef = useRef(fullscreenWarnings);
 
   // =====================================================
   // RESULT
@@ -94,8 +98,6 @@ export default function WritingTestPage() {
   const submittedRef = useRef(false);
 
   const isSubmittingRef = useRef(false);
-
-  const fullscreenWarningsRef = useRef(0);
 
   const outsideSinceRef = useRef(null);
 
@@ -515,15 +517,19 @@ export default function WritingTestPage() {
         return;
       }
 
-      const nextCount =
-        fullscreenWarningsRef.current + 1;
+      const nextCount = fullscreenWarningsRef.current + 1;
 
       fullscreenWarningsRef.current = nextCount;
       exitNumberRef.current = nextCount;
+      
+      sessionStorage.setItem(
+        `writing_fullscreen_warnings_${testId}`,
+        String(nextCount)
+      );
+      
       outsideSinceRef.current = Date.now();
 
       setFullscreenWarnings(nextCount);
-
       setFullscreenExitLogs((prev) => [
         ...prev,
         {
