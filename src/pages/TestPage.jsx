@@ -117,56 +117,41 @@ export default function TestPage() {
     });
   }
   function handlePassageContextMenu(event, passage) {
-    const selection = window.getSelection();
-    const selectedText = selection?.toString().trim();
-    const readingText = event.currentTarget;
-
     event.preventDefault();
-
-    // Tanlangan so'z matn ichida bo'lishi kerak
-    if (
-      selectedText &&
-      selection.rangeCount > 0 &&
-      readingText.contains(selection.getRangeAt(0).commonAncestorContainer)
-    ) {
+  
+    const selection = window.getSelection();
+    const selectedText = selection?.toString();
+  
+    if (selectedText?.trim()) {
+      const readingText = event.currentTarget;
       const range = selection.getRangeAt(0);
-
-      // Bitta matn bo'lagidan tanlangan bo'lsin
-      if (
-        range.startContainer === range.endContainer &&
-        range.startContainer.nodeType === Node.TEXT_NODE
-      ) {
-        const textNode = range.startContainer;
-        const parent = textNode.parentElement;
-
-        // Faqat oddiy passage matni; mark ichidagi matn emas
-        if (parent?.closest(".marked-word")) {
-          setMarkMenu({
-            x: event.clientX,
-            y: event.clientY,
-            action: "remove",
-            markId: parent.closest(".marked-word").dataset.markId,
-          });
-          return;
-        }
-
-        setMarkMenu({
-          x: event.clientX,
-          y: event.clientY,
-          action: "mark",
-          passageId: passage.id,
-          start: range.startOffset,
-          end: range.endOffset,
-          text: textNode.textContent,
-          selectedText,
-        });
+  
+      if (!readingText.contains(range.commonAncestorContainer)) {
+        setMarkMenu(null);
         return;
       }
+  
+      const preRange = range.cloneRange();
+      preRange.selectNodeContents(readingText);
+      preRange.setEnd(range.startContainer, range.startOffset);
+  
+      const start = preRange.toString().length;
+      const end = start + range.toString().length;
+  
+      setMarkMenu({
+        x: event.clientX,
+        y: event.clientY,
+        action: "mark",
+        passageId: passage.id,
+        start,
+        end,
+      });
+  
+      return;
     }
-
-    // Belgilangan so'z ustiga o'ng tugma bosilganda Remove
+  
     const markedElement = event.target.closest(".marked-word");
-
+  
     if (markedElement) {
       setMarkMenu({
         x: event.clientX,
@@ -181,17 +166,11 @@ export default function TestPage() {
 
   function addMark() {
     if (!markMenu || markMenu.action !== "mark") return;
-
-    const { passageId, start, end, text, selectedText } = markMenu;
-
-    // Faqat tanlangan matnni belgilash
-    const selected = text.slice(start, end);
-
-    if (selected.trim() !== selectedText) {
-      setMarkMenu(null);
-      return;
-    }
-
+  
+    const { passageId, start, end } = markMenu;
+  
+    if (start >= end) return;
+  
     setMarkedWords((prev) => [
       ...prev,
       {
@@ -199,21 +178,10 @@ export default function TestPage() {
         passageId,
         start,
         end,
-        text: selected,
       },
     ]);
-
+  
     window.getSelection()?.removeAllRanges();
-    setMarkMenu(null);
-  }
-
-  function removeMark() {
-    if (!markMenu?.markId) return;
-
-    setMarkedWords((prev) =>
-      prev.filter((mark) => mark.id !== markMenu.markId)
-    );
-
     setMarkMenu(null);
   }
 
@@ -285,7 +253,9 @@ export default function TestPage() {
       .sort((a, b) => a.start - b.start);
 
     const content = passage.content || [];
-    const text = String(content);
+    const text = typeof passage.content === "string"
+    ? passage.content
+    : "";
 
     const parts = [];
     let cursor = 0;
