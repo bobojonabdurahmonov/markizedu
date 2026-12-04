@@ -32,7 +32,6 @@ export default function Admin() {
         "user",
         JSON.stringify({
           username: username.trim(),
-          isAdmin: true,
         })
       );
   
