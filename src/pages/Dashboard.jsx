@@ -501,15 +501,6 @@ export default function Dashboard() {
                     </span>
                   </div>
 
-                  {activeType === "Writing" && test.image_url && (
-                    <div className="writing-test-image">
-                      <img
-                        src={test.image_url}
-                        alt={test.title}
-                      />
-                    </div>
-                  )}
-
                   <h3>{test.displayTitle || test.title}</h3>
 
                   <p className="test-description">
