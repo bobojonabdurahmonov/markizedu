@@ -343,8 +343,11 @@ export default function WritingTestPage() {
       return;
     }
 
-    if (!answer.trim() && !autoSubmit) {
-      setSubmitError("Writing matnini kiriting.");
+    // Minimal 140 ta so'z talabi
+    if (wordCount < 140) {
+      setSubmitError(
+        `Javobingiz ${wordCount} ta so'zdan iborat. AI tekshiruvi uchun kamida 140 ta so'z yozing!`
+      );
       return;
     }
 
