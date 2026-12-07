@@ -185,6 +185,185 @@ function parsePassageGroups(rawGroups) {
   });
 }
 
+const TYPE_ALIASES = {
+  mcq: "multiple_choice",
+  tfng: "true_false_not_given",
+  "t/f/ng": "true_false_not_given",
+  ynng: "yes_no_not_given",
+  "y/n/ng": "yes_no_not_given",
+  sentence: "sentence_completion",
+  short: "short_answer",
+  headings: "matching_headings",
+  matching: "matching_information",
+  summary: "summary_completion",
+};
+
+const SAMPLE_JSON = JSON.stringify(
+  {
+    number: 1,
+    title: "The History of Public Libraries",
+    passage_type: "academic",
+    duration_minutes: 20,
+    start_no: 1,
+    labelled: true,
+    paragraphs: [
+      "Public libraries began as private collections open to scholars...",
+      "In the nineteenth century, governments started funding libraries through taxes...",
+      "Today, libraries offer far more than books, including digital access...",
+    ],
+    question_groups: [
+      {
+        type: "multiple_choice",
+        questions: [
+          {
+            prompt: "When did governments begin funding libraries?",
+            options: ["Ancient times", "Nineteenth century", "Twentieth century", "Today"],
+            answer: "B",
+          },
+        ],
+      },
+      {
+        type: "true_false_not_given",
+        questions: [
+          { prompt: "Early libraries were open to everyone.", answer: "FALSE" },
+          { prompt: "Libraries now offer digital access.", answer: "TRUE" },
+          { prompt: "Library budgets have doubled since 2000.", answer: "NOT GIVEN" },
+        ],
+      },
+      {
+        type: "matching_headings",
+        headings: ["Beginnings of the idea", "Public money arrives", "Libraries in the modern age"],
+        questions: [
+          { paragraph: "A", answer: "i" },
+          { paragraph: "B", answer: "ii" },
+          { paragraph: "C", answer: "iii" },
+        ],
+      },
+      {
+        type: "summary_completion",
+        summary: "Libraries were first funded through ____ in the ____ century.",
+        answers: ["taxes", "nineteenth / 19th"],
+      },
+    ],
+  },
+  null,
+  2
+);
+
+function normalizeGroup(raw, gi) {
+  const rawType = String(raw.question_type || raw.type || "").toLowerCase().trim();
+  const type = TYPE_ALIASES[rawType] || rawType;
+  if (!typeMeta(type)) throw new Error(`${gi + 1}-guruh: noma’lum savol turi “${rawType}”.`);
+
+  let instructions = String(raw.instructions || "").trim();
+  let summary = String(raw.summary || "");
+  const marker = instructions.indexOf("[[SUMMARY]]");
+  if (marker >= 0) {
+    if (!summary) summary = instructions.slice(marker + "[[SUMMARY]]".length).trim();
+    instructions = instructions.slice(0, marker).trim();
+  }
+  summary = summary.replace(/\[\d+\]/g, "____");
+
+  let rawItems = raw.questions || raw.items || [];
+  if (!rawItems.length && Array.isArray(raw.answers)) rawItems = raw.answers.map((a) => ({ answer: a }));
+
+  let headings = raw.headings ?? raw.choices ?? null;
+  if (typeof headings === "string") headings = lines(headings);
+  if (headings) {
+    headings = headings.map((h) => String(h).trim()).filter(Boolean);
+  } else if (type === "matching_headings") {
+    const withOpts = rawItems.find((q) => q.options?.length);
+    headings = (withOpts?.options || []).map((o) => String(o).replace(/^[ivxlcdm]+\.\s*/i, "").trim());
+  } else {
+    headings = [];
+  }
+
+  const TF = { T: "TRUE", TRUE: "TRUE", F: "FALSE", FALSE: "FALSE", NG: "NOT GIVEN", "NOT GIVEN": "NOT GIVEN" };
+  const YN = { Y: "YES", YES: "YES", N: "NO", NO: "NO", NG: "NOT GIVEN", "NOT GIVEN": "NOT GIVEN" };
+
+  let items = rawItems.map((q) => {
+    const ans = q.answer ?? q.correct_answer ?? "";
+    const answer = Array.isArray(ans) ? ans.join(" / ") : String(ans).trim();
+    const prompt = String(q.prompt ?? q.paragraph ?? q.question ?? q.statement ?? "").trim();
+    const key = answer.toUpperCase().replace(/\s+/g, " ");
+
+    switch (type) {
+      case "multiple_choice": {
+        const opts = (q.options || []).map((o) => String(o).replace(/^[A-F][.)]\s*/, "").trim());
+        while (opts.length < 4) opts.push("");
+        let a = /^[A-F]$/.test(key) ? key : "";
+        if (!a) {
+          const m = answer.match(/^([A-F])[.)]/i);
+          if (m) a = m[1].toUpperCase();
+        }
+        if (!a) {
+          const idx = opts.findIndex((o) => o && o.toLowerCase() === answer.toLowerCase());
+          if (idx >= 0) a = letter(idx);
+        }
+        return { uid: uid(), prompt, options: opts, answer: a };
+      }
+      case "true_false_not_given":
+        return { uid: uid(), prompt, answer: TF[key] || "" };
+      case "yes_no_not_given":
+        return { uid: uid(), prompt, answer: YN[key] || "" };
+      case "matching_headings": {
+        let a = "";
+        const dotted = answer.match(/^([ivxlcdm]+)\./i);
+        if (dotted) a = dotted[1].toLowerCase();
+        else if (ROMAN.includes(answer.toLowerCase())) a = answer.toLowerCase();
+        else if (/^\d+$/.test(answer)) a = ROMAN[Number(answer) - 1] || "";
+        else {
+          const idx = headings.findIndex((h) => h.toLowerCase() === answer.toLowerCase());
+          if (idx >= 0) a = ROMAN[idx];
+        }
+        return { uid: uid(), prompt: prompt.replace(/^Paragraph\s+/i, "").toUpperCase(), answer: a };
+      }
+      case "matching_information":
+        return { uid: uid(), prompt, answer: key };
+      case "summary_completion":
+        return { uid: uid(), prompt: "", answer };
+      default:
+        return { uid: uid(), prompt, answer };
+    }
+  });
+
+  if (type === "summary_completion") {
+    const n = gapCount(summary);
+    if (n) items = Array.from({ length: n }, (_, i) => items[i] || newItem("summary_completion"));
+  }
+
+  return {
+    uid: uid(),
+    type,
+    title: String(raw.title || ""),
+    instructions: instructions || typeMeta(type).instructions,
+    items,
+    choices: headings.join("\n"),
+    summary,
+  };
+}
+
+function normalizeImport(data, currentNumber) {
+  const list = Array.isArray(data) ? data : Array.isArray(data?.passages) ? data.passages : [data?.passage || data];
+  const p = list.find((x) => Number(x?.number) === Number(currentNumber)) || list[0];
+  if (!p || typeof p !== "object") throw new Error("JSON ichida passage topilmadi.");
+
+  const content = Array.isArray(p.paragraphs) ? p.paragraphs.join("\n\n") : String(p.content ?? p.text ?? "");
+  const rawGroups = p.question_groups || p.groups || null;
+  if (!content.trim() && !rawGroups?.length && !p.title) throw new Error("JSON bo‘sh yoki format noto‘g‘ri.");
+
+  const d = Number(p.duration_minutes ?? p.duration);
+  return {
+    title: p.title ? String(p.title) : null,
+    passageType: PASSAGE_TYPES.some((t) => t.id === p.passage_type) ? p.passage_type : null,
+    duration: [15, 20, 25, 30].includes(d) ? String(d) : null,
+    startNo: p.start_no ?? p.start_number ?? null,
+    labelled: typeof p.labelled === "boolean" ? p.labelled : /\[[A-Z]\]\s/.test(content) ? true : null,
+    blocks: content.trim() ? parsePassageBlocks(content) : null,
+    groups: rawGroups ? rawGroups.map(normalizeGroup) : null,
+  };
+}
+
 const draftKey = (testId, n) => `ap-draft:${testId}:${n}`;
 const readDraft = (testId, n) => {
   try {
@@ -516,6 +695,9 @@ export default function AdminPanel() {
   const [groups, setGroups] = useState([]);
   const [closed, setClosed] = useState({}); // groupUid -> true when collapsed
   const [draftSavedAt, setDraftSavedAt] = useState(null);
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const [jsonText, setJsonText] = useState("");
+  const [jsonError, setJsonError] = useState("");
 
   const [toast, setToast] = useState({ text: "", kind: "info" });
   const [errors, setErrors] = useState([]);
@@ -702,6 +884,47 @@ export default function AdminPanel() {
     setPasteText("");
     setPasteOpen(false);
     notify(`${parsed.length} ta blok yaratildi.`, "success");
+  }
+
+  function importJson(raw) {
+    setJsonError("");
+    let r;
+    try {
+      r = normalizeImport(JSON.parse(raw), passageNumber);
+    } catch (e) {
+      setJsonError(e instanceof SyntaxError ? `JSON sintaksis xatosi: ${e.message}` : e.message);
+      return;
+    }
+    const hasData = passageTitle || groups.length || blocks.some((b) => b.text.trim());
+    if (hasData && !window.confirm("Joriy passage ma’lumotlari JSON bilan almashtiriladi. Davom etasizmi?")) return;
+  
+    if (r.title !== null) setPassageTitle(r.title);
+    if (r.passageType !== null) setPassageType(r.passageType);
+    if (r.duration !== null) setDuration(r.duration);
+    if (r.startNo !== null) setStartNo(String(r.startNo));
+    if (r.labelled !== null) setLabelled(r.labelled);
+    if (r.blocks) setBlocks(r.blocks);
+    if (r.groups) {
+      setGroups(r.groups);
+      setClosed({});
+    }
+    setErrors([]);
+    setJsonText("");
+    setJsonOpen(false);
+    notify(`JSON yuklandi: ${r.groups ? r.groups.reduce((n, g) => n + g.items.length, 0) : 0} ta savol.`, "success");
+  }
+  
+  async function onJsonFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setJsonText(text);
+      importJson(text);
+    } catch {
+      setJsonError("Faylni o‘qib bo‘lmadi.");
+    }
   }
 
   
@@ -1049,6 +1272,38 @@ export default function AdminPanel() {
                   </button>
                 ))}
               </div>
+
+              <div className="ap-blocks-head">
+                <label>JSON orqali to‘ldirish</label>
+                <button type="button" className="ap-link" onClick={() => setJsonOpen((v) => !v)}>
+                  {jsonOpen ? "Yopish" : "📥 JSON yuklash"}
+                </button>
+              </div>
+              
+              {jsonOpen && (
+                <div className="ap-paste ap-json">
+                  <div className="ap-btn-row">
+                    <label className="ap-btn ap-file">
+                      📁 .json fayl tanlash
+                      <input type="file" accept=".json,application/json" hidden onChange={onJsonFile} />
+                    </label>
+                    <button type="button" className="ap-btn" onClick={() => { setJsonText(SAMPLE_JSON); setJsonError(""); }}>
+                      Namuna qo‘yish
+                    </button>
+                  </div>
+                  <textarea
+                    rows={10}
+                    value={jsonText}
+                    onChange={(e) => { setJsonText(e.target.value); setJsonError(""); }}
+                    placeholder={"Yoki JSON matnini shu yerga joylang…"}
+                    spellCheck={false}
+                  />
+                  {jsonError && <div className="ap-json-err">{jsonError}</div>}
+                  <button type="button" className="ap-btn primary" onClick={() => importJson(jsonText)} disabled={!jsonText.trim()}>
+                    Inputlarga joylash
+                  </button>
+                </div>
+              )}
 
               <label>Passage sarlavhasi</label>
               <input value={passageTitle} onChange={(e) => setPassageTitle(e.target.value)} placeholder="Masalan: The History of Public Libraries" />
