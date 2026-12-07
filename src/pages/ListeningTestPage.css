@@ -1902,3 +1902,106 @@ body {
     height: 30px;
   }
 }
+/* ===== Multiple choice: A / B / C ===== */
+.blt-option {
+  position: relative;
+  min-height: 48px;
+  padding: 10px 14px;
+  align-items: flex-start;
+}
+
+.blt-option-letter {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: #f1f5f9;
+}
+
+.blt-option-text {
+  flex: 1;
+  padding-top: 3px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.blt-option.selected .blt-option-text { font-weight: 700; }
+
+.blt-page.dark .blt-option-letter { background: #1d2b40; border-color: #3a4d68; color: #cbd5e1; }
+
+/* ===== Rasm ===== */
+.blt-group-image { padding: 16px 20px 0; }
+
+.blt-group-image img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 1px solid #dfe6ee;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.blt-page.dark .blt-group-image img { border-color: #29394f; }
+
+/* ===== Matching variantlar ro'yxati ===== */
+.blt-match-box {
+  margin: 16px 20px 0;
+  padding: 14px 16px;
+  border: 1px solid #dfe6ee;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.blt-page.dark .blt-match-box { background: #101927; border-color: #29394f; }
+
+.blt-match-box strong {
+  display: block;
+  margin-bottom: 10px;
+  color: #64748b;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.blt-match-list { display: grid; gap: 7px; }
+
+.blt-match-item { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.5; }
+
+.blt-match-item b {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: #eaf2ff;
+  color: #2563eb;
+  font-size: 11px;
+}
+
+.blt-page.dark .blt-match-item b { background: #18365e; color: #93c5fd; }
+
+/* ===== Harf tugmalari (Matching / Map) ===== */
+.blt-letter-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.blt-letter-btn {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.blt-letter-btn:hover { border-color: #93c5fd; }
+
+.blt-letter-btn.selected { border-color: #2563eb; background: #2563eb; color: #ffffff; }
+
+.blt-page.dark .blt-letter-btn { background: #101927; border-color: #33445c; color: #e8edf5; }
+.blt-page.dark .blt-letter-btn.selected { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
