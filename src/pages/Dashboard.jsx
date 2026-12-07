@@ -508,7 +508,9 @@ export default function Dashboard() {
                   </p>
 
                   <div className="test-meta">
-                    <span>☰ {test.questionCount} questions</span>
+                    <span>
+                      ☰ {activeType === "Listening" ? 40 : test.questionCount} questions
+                    </span>
                     <span>◷ {test.duration} minutes</span>
                   </div>
 
