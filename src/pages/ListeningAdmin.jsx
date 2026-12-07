@@ -61,6 +61,230 @@ const QUESTION_TYPES = [
 ];
 
 const DEFAULT_SECTIONS = [1, 2, 3, 4];
+const DEFAULT_INSTRUCTIONS = {
+  multiple_choice: "Choose the correct letter, A, B or C.",
+  multiple_answer: "Choose TWO letters, A-E.",
+  sentence_completion: "Complete the sentences below. Write NO MORE THAN TWO WORDS for each answer.",
+  note_completion: "Complete the notes below. Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.",
+  table_completion: "Complete the table below. Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.",
+  summary_completion: "Complete the summary below. Write NO MORE THAN TWO WORDS for each answer.",
+  form_completion: "Complete the form below. Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.",
+  matching: "Choose the correct letter next to each question.",
+  map_labeling: "Label the map below. Write the correct letter next to each question.",
+  short_answer: "Answer the questions below. Write NO MORE THAN THREE WORDS for each answer.",
+};
+
+const CHOICE_TYPES = ["multiple_choice", "multiple_answer", "matching", "map_labeling"];
+
+const TYPE_ALIASES = {
+  mcq: "multiple_choice",
+  ma: "multiple_answer",
+  sentence: "sentence_completion",
+  note: "note_completion",
+  table: "table_completion",
+  summary: "summary_completion",
+  form: "form_completion",
+  map: "map_labeling",
+  plan: "map_labeling",
+  short: "short_answer",
+};
+
+const SAMPLE_JSON = JSON.stringify(
+  {
+    sections: [
+      {
+        number: 3,
+        title: "Section 3",
+        instructions: "Listen to a discussion between two students and a tutor.",
+        question_groups: [
+          {
+            type: "multiple_choice",
+            title: "Questions 21-22",
+            questions: [
+              {
+                prompt: "Why did Anna choose this topic?",
+                options: ["It was recommended by a tutor", "She had read about it", "It relates to her job"],
+                answer: "B",
+              },
+            ],
+          },
+          {
+            type: "multiple_answer",
+            title: "Questions 23-24",
+            instructions: "Choose TWO letters, A-E.",
+            questions: [
+              {
+                prompt: "Which TWO problems did they mention?",
+                options: ["Cost", "Time", "Equipment", "Weather", "Permission"],
+                answer: ["A", "C"],
+              },
+            ],
+          },
+          {
+            type: "matching",
+            title: "Questions 25-27",
+            options: ["Too expensive", "Out of date", "Very useful", "Hard to find"],
+            questions: [
+              { prompt: "Textbook", answer: "B" },
+              { prompt: "Online course", answer: "C" },
+              { prompt: "Journal article", answer: "D" },
+            ],
+          },
+          {
+            type: "map_labeling",
+            title: "Questions 28-30",
+            options: ["Library", "Cafe", "Lab", "Gym"],
+            questions: [
+              { prompt: "Reception", answer: "A" },
+              { prompt: "Student cafe", answer: "B" },
+            ],
+          },
+          {
+            type: "sentence_completion",
+            title: "Questions 31-32",
+            questions: [
+              { prompt: "The report is due on ____ .", answer: "Friday" },
+              { prompt: "They will use a ____ for the survey.", answer: "questionnaire / questionnaires" },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  null,
+  2
+);
+
+const stripLetter = (o) => String(o ?? "").replace(/^[A-Za-z][.)]\s+/, "").trim();
+
+// Savol raqamlari 1..40 bo'yicha uzluksiz
+function renumber(list) {
+  let n = 1;
+  return list.map((s) => ({
+    ...s,
+    question_groups: s.question_groups.map((g) => ({
+      ...g,
+      questions: g.questions.map((q) => ({ ...q, number: n++ })),
+    })),
+  }));
+}
+
+function toPayloadAnswer(type, a) {
+  if (type === "multiple_answer") {
+    const arr = Array.isArray(a) ? a : String(a ?? "").split(/[\s,;/]+/);
+    return arr.map((x) => String(x).trim().toUpperCase()).filter(Boolean);
+  }
+  if (["multiple_choice", "matching", "map_labeling"].includes(type)) {
+    const s = Array.isArray(a) ? a[0] : a;
+    return String(s ?? "").trim().toUpperCase();
+  }
+  if (Array.isArray(a)) return a.map((x) => String(x).trim()).filter(Boolean);
+  const s = String(a ?? "").trim();
+  return s.includes("/") ? s.split("/").map((x) => x.trim()).filter(Boolean) : s;
+}
+
+function buildGroupsPayload(groups) {
+  return groups.map((g, gi) => ({
+    title: g.title || "",
+    instructions: (g.instructions || "").trim() || DEFAULT_INSTRUCTIONS[g.question_type] || "Answer the questions.",
+    question_type: g.question_type,
+    order: gi + 1,
+    image: g.image || null,
+    questions: g.questions.map((q) => ({
+      number: q.number,
+      prompt: q.prompt || "",
+      options: CHOICE_TYPES.includes(g.question_type)
+        ? (q.options || []).map((o) => String(o).trim()).filter(Boolean)
+        : [],
+      correct_answer: toPayloadAnswer(g.question_type, q.correct_answer),
+      explanation: q.explanation || "",
+      points: Number(q.points) || 1,
+    })),
+  }));
+}
+
+function jsonToGroup(raw, gi) {
+  const rawType = String(raw.question_type || raw.type || "").toLowerCase().trim();
+  const type = TYPE_ALIASES[rawType] || rawType;
+
+  if (!QUESTION_TYPES.some((t) => t.value === type)) {
+    throw new Error(`${gi + 1}-guruh: noma’lum savol turi “${rawType}”.`);
+  }
+
+  const list = raw.questions || raw.items || [];
+  if (!Array.isArray(list) || !list.length) {
+    throw new Error(`${gi + 1}-guruh: savollar yo‘q.`);
+  }
+
+  const groupOptions = Array.isArray(raw.options) ? raw.options.map(stripLetter) : null;
+
+  return {
+    id: null,
+    title: String(raw.title || ""),
+    instructions: String(raw.instructions || DEFAULT_INSTRUCTIONS[type]),
+    question_type: type,
+    order: gi + 1,
+    image: null,
+    questions: list.map((q) => {
+      const own = Array.isArray(q.options) ? q.options.map(stripLetter) : null;
+      const opts = own || (groupOptions ? [...groupOptions] : []);
+      const ans = q.answer ?? q.correct_answer ?? "";
+
+      return {
+        id: null,
+        number: 1,
+        prompt: String(q.prompt ?? q.question ?? q.text ?? ""),
+        options: CHOICE_TYPES.includes(type) ? opts : [],
+        correct_answer:
+          type === "multiple_answer"
+            ? toPayloadAnswer(type, ans)
+            : Array.isArray(ans)
+              ? ans.join(" / ")
+              : String(ans),
+        explanation: String(q.explanation || ""),
+        points: Number(q.points) || 1,
+      };
+    }),
+  };
+}
+
+function jsonToSections(data, fallbackNumber) {
+  let list;
+  let multi = false;
+
+  if (Array.isArray(data)) {
+    if (data.length && data.every((x) => x && (x.question_type || x.type))) {
+      list = [{ number: fallbackNumber, question_groups: data }];
+    } else {
+      list = data;
+      multi = true;
+    }
+  } else if (Array.isArray(data?.sections)) {
+    list = data.sections;
+    multi = true;
+  } else if (data?.question_groups || data?.groups) {
+    list = [data];
+  } else if (data?.questions) {
+    list = [{ number: fallbackNumber, question_groups: [data] }];
+  } else {
+    throw new Error("JSON formati tanilmadi: “sections” yoki “question_groups” kerak.");
+  }
+
+  return list.map((s, idx) => {
+    const number = Number(s.number) || (multi ? idx + 1 : fallbackNumber);
+
+    if (!DEFAULT_SECTIONS.includes(number)) {
+      throw new Error(`Section raqami 1–4 bo‘lishi kerak (kelgan: ${number}).`);
+    }
+
+    return {
+      number,
+      title: s.title ?? null,
+      instructions: s.instructions ?? null,
+      groups: (s.question_groups || s.groups || []).map(jsonToGroup),
+    };
+  });
+}
 
 
 // =========================================================
@@ -206,6 +430,22 @@ export default function ListeningAdmin() {
 
   const [search, setSearch] =
     useState("");
+
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const [jsonText, setJsonText] = useState("");
+  const [jsonError, setJsonError] = useState("");
+  
+  useEffect(() => {
+    setSections((prev) => {
+      const next = renumber(prev);
+      const same = next.every((s, si) =>
+        s.question_groups.every((g, gi) =>
+          g.questions.every((q, qi) => q.number === prev[si].question_groups[gi].questions[qi].number)
+        )
+      );
+      return same ? prev : next;
+    });
+  }, [sections]);
 
 
   // =======================================================
@@ -1008,6 +1248,91 @@ export default function ListeningAdmin() {
     );
   }
 
+  function copyOptionsToGroup(groupIndex, questionIndex) {
+    setSections((prev) =>
+      prev.map((section) => {
+        if (section.number !== activeSection) return section;
+        return {
+          ...section,
+          question_groups: section.question_groups.map((group, gi) => {
+            if (gi !== groupIndex) return group;
+            const source = group.questions[questionIndex].options;
+            return {
+              ...group,
+              questions: group.questions.map((q) => ({ ...q, options: [...source] })),
+            };
+          }),
+        };
+      })
+    );
+  }
+  
+  async function uploadGroupImage(groupIndex, file) {
+    if (!file) return;
+    try {
+      setError("");
+      const fd = new FormData();
+      fd.append("image", file);
+      const { data } = await api.post("listening/admin/upload-image/", fd);
+      updateGroup(groupIndex, "image", data.url);
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          (err.response?.data ? JSON.stringify(err.response.data) : "Rasmni yuklashda xatolik.")
+      );
+    }
+  }
+  
+  function importQuestionsJson(raw) {
+    setJsonError("");
+    setSuccess("");
+  
+    let incoming;
+    try {
+      incoming = jsonToSections(JSON.parse(raw), activeSection);
+    } catch (e) {
+      setJsonError(e instanceof SyntaxError ? `JSON sintaksis xatosi: ${e.message}` : e.message);
+      return;
+    }
+  
+    const hasData = incoming.some(
+      (inc) => sections.find((s) => s.number === inc.number)?.question_groups.length
+    );
+    if (hasData && !window.confirm("Mavjud question group’lar JSON bilan almashtiriladi. Davom etasizmi?")) {
+      return;
+    }
+  
+    setSections((prev) =>
+      prev.map((s) => {
+        const inc = incoming.find((i) => i.number === s.number);
+        return inc
+          ? {
+              ...s,
+              title: inc.title ?? s.title,
+              instructions: inc.instructions ?? s.instructions,
+              question_groups: inc.groups,
+            }
+          : s;
+      })
+    );
+  
+    const count = incoming.reduce((n, i) => n + i.groups.reduce((m, g) => m + g.questions.length, 0), 0);
+    setJsonText("");
+    setJsonOpen(false);
+    setSuccess(`JSON yuklandi: ${count} ta savol. Rasmli guruhlarga rasmni yuklab, “Saqlash” ni bosing.`);
+  }
+  
+  async function onJsonFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      importQuestionsJson(await file.text());
+    } catch {
+      setJsonError("Faylni o‘qib bo‘lmadi.");
+    }
+  }
+
 
   // =======================================================
   // SAVE TEST
@@ -1113,8 +1438,7 @@ export default function ListeningAdmin() {
       // 3. FRONTEND MA'LUMOT + BACKEND ID
       // =====================================================
 
-      const sectionsToSave =
-        DEFAULT_SECTIONS.map(
+      const mergedSections = DEFAULT_SECTIONS.map(
           (number) => {
 
             // Hozirgi React state
@@ -1278,9 +1602,7 @@ export default function ListeningAdmin() {
             section.order ||
             section.number,
 
-          question_groups:
-            section.question_groups ||
-            [],
+          question_groups: buildGroupsPayload(section.question_groups || []),
         };
 
         const sectionResponse =
@@ -2184,6 +2506,49 @@ export default function ListeningAdmin() {
 
             </div>
 
+            <div className="lap-json-bar">
+              <div>
+                <strong>JSON orqali savollar yuklash</strong>
+                <span>Fayl yoki matn orqali; inputlar avtomatik to‘ldiriladi.</span>
+              </div>
+              <button type="button" className="lap-add-btn" onClick={() => setJsonOpen((v) => !v)}>
+                {jsonOpen ? "Yopish" : "📥 JSON yuklash"}
+              </button>
+            </div>
+            
+            {jsonOpen && (
+              <div className="lap-json-box">
+                <div className="lap-btn-row">
+                  <label className="lap-small-add lap-file-btn">
+                    📁 .json fayl tanlash
+                    <input type="file" accept=".json,application/json" hidden onChange={onJsonFile} />
+                  </label>
+                  <button type="button" className="lap-small-add" onClick={() => { setJsonText(SAMPLE_JSON); setJsonError(""); }}>
+                    Namuna qo‘yish
+                  </button>
+                </div>
+            
+                <textarea
+                  rows={12}
+                  spellCheck={false}
+                  value={jsonText}
+                  onChange={(e) => { setJsonText(e.target.value); setJsonError(""); }}
+                  placeholder="Yoki JSON matnini shu yerga joylang…"
+                />
+            
+                {jsonError && <div className="lap-alert error">{jsonError}</div>}
+            
+                <button
+                  type="button"
+                  className="lap-primary-btn"
+                  disabled={!jsonText.trim()}
+                  onClick={() => importQuestionsJson(jsonText)}
+                >
+                  Inputlarga joylash
+                </button>
+              </div>
+            )}
+
 
             {/* GROUPS */}
 
@@ -2379,6 +2744,33 @@ export default function ListeningAdmin() {
 
                       </div>
 
+                      <div className="lap-group-image">
+                        <label>Rasm (ixtiyoriy — Map / Plan uchun)</label>
+                      
+                        {group.image && <img src={group.image} alt="Group" />}
+                      
+                        <div className="lap-btn-row">
+                          <label className="lap-small-add lap-file-btn">
+                            {group.image ? "Rasmni almashtirish" : "📷 Rasm yuklash"}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              hidden
+                              onChange={(e) => {
+                                uploadGroupImage(groupIndex, e.target.files?.[0]);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                      
+                          {group.image && (
+                            <button type="button" className="lap-question-delete" onClick={() => updateGroup(groupIndex, "image", null)}>
+                              Rasmni olib tashlash
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
 
                       {/* QUESTIONS */}
 
@@ -2502,13 +2894,7 @@ export default function ListeningAdmin() {
                                 {/* OPTIONS */}
 
                                 {(
-                                  group.question_type ===
-                                    "multiple_choice" ||
-                                  group.question_type ===
-                                    "multiple_answer" ||
-                                  group.question_type ===
-                                    "matching"
-                                ) && (
+                                 {CHOICE_TYPES.includes(group.question_type) && (
                                   <div className="lap-options-area">
 
                                     <div className="lap-options-header">
@@ -2589,7 +2975,19 @@ export default function ListeningAdmin() {
                                                   )
                                                 }
                                               >
-                                                ×
+                                                <div className="lap-btn-row">
+                                                  {question.options.length === 0 && (
+                                                    <button type="button" onClick={() => updateQuestion(groupIndex, questionIndex, "options", ["", "", ""])}>
+                                                      A–C tayyor
+                                                    </button>
+                                                  )}
+                                                  <button type="button" onClick={() => addOption(groupIndex, questionIndex)}>+ Option</button>
+                                                  {group.questions.length > 1 && question.options.length > 0 && (
+                                                    <button type="button" onClick={() => copyOptionsToGroup(groupIndex, questionIndex)}>
+                                                      Hammasiga nusxalash
+                                                    </button>
+                                                  )}
+                                                </div>
                                               </button>
 
                                             </div>
@@ -2612,60 +3010,23 @@ export default function ListeningAdmin() {
                                       Correct answer
                                     </label>
 
-                                    <input
-                                      value={
-                                        Array.isArray(
-                                          question.correct_answer
-                                        )
-                                          ? question.correct_answer.join(
-                                              ", "
-                                            )
-                                          : question.correct_answer
-                                      }
-                                      onChange={(
-                                        event
-                                      ) => {
-                                        const value =
-                                          event.target.value;
-
-                                        if (
-                                          group.question_type ===
-                                          "multiple_answer"
-                                        ) {
-                                          updateQuestion(
-                                            groupIndex,
-                                            questionIndex,
-                                            "correct_answer",
-                                            value
-                                              .split(
-                                                ","
-                                              )
-                                              .map(
-                                                (
-                                                  item
-                                                ) =>
-                                                  item.trim()
-                                              )
-                                              .filter(
-                                                Boolean
-                                              )
-                                          );
-                                        } else {
-                                          updateQuestion(
-                                            groupIndex,
-                                            questionIndex,
-                                            "correct_answer",
-                                            value
-                                          );
-                                        }
-                                      }}
-                                      placeholder={
-                                        group.question_type ===
-                                        "multiple_answer"
-                                          ? "A, C"
-                                          : "A"
-                                      }
-                                    />
+                                   <input
+                                    value={
+                                      Array.isArray(question.correct_answer)
+                                        ? question.correct_answer.join(group.question_type === "multiple_answer" ? ", " : " / ")
+                                        : question.correct_answer
+                                    }
+                                    onChange={(event) =>
+                                      updateQuestion(groupIndex, questionIndex, "correct_answer", event.target.value)
+                                    }
+                                    placeholder={
+                                      group.question_type === "multiple_answer"
+                                        ? "A, C"
+                                        : CHOICE_TYPES.includes(group.question_type)
+                                          ? "A"
+                                          : "answer / alternative"
+                                    }
+                                  />
 
                                     <small>
                                       Multiple answer uchun:
