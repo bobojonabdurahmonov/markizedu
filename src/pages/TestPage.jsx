@@ -73,12 +73,21 @@ export default function TestPage() {
   const [warningMessage, setWarningMessage] = useState("");
   const [showWarning, setShowWarning] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [activePassageNumber, setActivePassageNumber] = useState(
+    Number(passageNumber) || 1
+  );
 
   const awayRef = useRef(false);
   const warningCountRef = useRef(0);
   const submitTestRef = useRef(null);
 
   const passages = test?.passages || [];
+
+  const visiblePassages = isFull
+  ? passages.filter(
+      (p) => Number(p.number) === activePassageNumber
+    )
+  : passages;
 
   const questions = useMemo(
     () =>
@@ -253,6 +262,9 @@ export default function TestPage() {
 
         if (cancelled) return;
         setTest(data);
+        setActivePassageNumber(
+          Number(data.passages?.[0]?.number) || Number(passageNumber) || 1
+        );
         setRemaining(duration * 60);
       } catch (err) {
         if (!cancelled) {
@@ -769,21 +781,41 @@ export default function TestPage() {
 
       <div className="cdi-workspace">
         <section className="reading-pane" style={{ width: `${split}%` }}>
-          {passages.map((passage) => (
+          {visiblePassages.map((passage) => (
             <article className="reading-content" key={passage.id}>
-              <div className="pane-heading">
+              
+            <div className="pane-heading">
+            
+              <div className="passage-heading-left">
+            
+                {isFull && (
+                  <div className="passage-tabs">
+                    {passages.map((p) => (
+                      <button
+                        key={p.id}
+                        className={
+                          activePassageNumber === Number(p.number)
+                            ? "passage-tab active"
+                            : "passage-tab"
+                        }
+                        onClick={() =>
+                          setActivePassageNumber(Number(p.number))
+                        }
+                      >
+                        Passage {p.number}
+                      </button>
+                    ))}
+                  </div>
+                )}
+            
                 <span>READING PASSAGE {passage.number}</span>
-                <span className="pane-count">Text</span>
+            
               </div>
+            
+              <span className="pane-count">Text</span>
+            
+            </div>
 
-              <h2>{passage.title}</h2>
-
-              <div
-                className={`reading-text font-${fontSize}`}
-                onContextMenu={(event) => handlePassageContextMenu(event, passage)}
-              >
-                {renderPassage(passage)}
-              </div>
             </article>
           ))}
         </section>
@@ -826,8 +858,10 @@ export default function TestPage() {
               </span>
             </div>
 
-            {passages.map((passage) => (
-              <div key={passage.id}>{(passage.question_groups || []).map(renderGroup)}</div>
+            {visiblePassages.map((passage) => (
+              <div key={passage.id}>
+                {(passage.question_groups || []).map(renderGroup)}
+              </div>
             ))}
           </div>
         </section>
@@ -837,21 +871,59 @@ export default function TestPage() {
         <div className="question-navigation">
           <span className="navigation-label">Questions</span>
 
+          
           <div className="question-number-list">
-            {questions.map((question, index) => {
-              const answered = String(answers[question.id] ?? "").trim() !== "";
+          
+            {passages.map((passage) => {
+              const passageQuestions = questions.filter(
+                (q) => q.passage.id === passage.id
+              );
+          
+              if (!passageQuestions.length) return null;
+          
               return (
-                <button
-                  key={question.id}
-                  className={`question-nav-item ${answered ? "answered" : ""}`}
-                  onClick={() => scrollToQuestion(question.id)}
-                  title={`Question ${question.number}`}
-                >
-                  {question.number ?? index + 1}
-                </button>
+                <div className="question-nav-group" key={passage.id}>
+          
+                  {isFull && (
+                    <span className="question-group-label">
+                      Passage {passage.number}
+                    </span>
+                  )}
+          
+                  {passageQuestions.map((question, index) => {
+                    const answered =
+                      String(answers[question.id] ?? "").trim() !== "";
+          
+                    return (
+                      <button
+                        key={question.id}
+                        className={`question-nav-item ${
+                          answered ? "answered" : ""
+                        }`}
+                        onClick={() => {
+                          if (isFull) {
+                            setActivePassageNumber(
+                              Number(question.passage.number)
+                            );
+                          }
+          
+                          setTimeout(() => {
+                            scrollToQuestion(question.id);
+                          }, 100);
+                        }}
+                        title={`Question ${question.number}`}
+                      >
+                        {question.number ?? index + 1}
+                      </button>
+                    );
+                  })}
+          
+                </div>
               );
             })}
+          
           </div>
+
         </div>
 
         <div className="footer-actions">
