@@ -35,23 +35,22 @@ function getPassages(test) {
   return test?.passages || test?.passage_list || [];
 }
 
+
 function getTestCategory(test) {
   const format = test?.test_format;
   const passages = getPassages(test);
-  const count = test?.passage_count ?? passages.length;
+  const count = Number(test?.passage_count ?? passages.length);
 
-  // Full Test faqat 3 ta passage bo‘lsa
-  if (format === "full" && Number(count) === 3) {
+  // Full Test: 3 ta passage
+  if (count === 3 || passages.length === 3) {
     return "full";
   }
 
-  // Alohida passage testini aniqlash
-  if (Number(count) === 1) {
+  // Single Passage
+  if (count === 1 || passages.length === 1) {
     const number =
       passages[0]?.number ??
-      (format?.startsWith("passage_")
-        ? format.replace("passage_", "")
-        : null);
+      format?.match(/passage[-_]?(\d)/i)?.[1];
 
     if ([1, 2, 3].includes(Number(number))) {
       return `passage-${number}`;
@@ -60,6 +59,7 @@ function getTestCategory(test) {
 
   return null;
 }
+
 
 function getQuestionCount(passage) {
   if (typeof passage?.question_count === "number") {
