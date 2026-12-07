@@ -1,8 +1,51 @@
-
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../api";
 import "./TestPage.css";
+
+/* ───────── helpers: admin formatiga moslash ───────── */
+
+// "## Sarlavha" -> heading, "[A] matn" -> harfli paragraf
+function parsePassageContent(content) {
+  return String(content || "")
+    .split(/\n\s*\n/)
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .map((chunk) => {
+      if (chunk.startsWith("## ")) return { type: "heading", text: chunk.slice(3).trim() };
+      const m = chunk.match(/^\[([A-Z])\]\s*([\s\S]*)$/);
+      return m
+        ? { type: "paragraph", label: m[1], text: m[2] }
+        : { type: "paragraph", label: null, text: chunk };
+    });
+}
+
+// "B. matn" yoki "ii. matn" -> { key, text }; oddiy "TRUE" / "A" -> key = text
+function splitOption(option) {
+  const s =
+    typeof option === "string" ? option : String(option?.label ?? option?.value ?? "");
+  const m = s.match(/^([A-Za-z]|[ivxlcdm]+)\.\s+([\s\S]*)$/);
+  return m ? { key: m[1], text: m[2] } : { key: s, text: s };
+}
+
+// Summary Completion: instructions ichidan [[SUMMARY]] ni ajratib oladi
+function splitInstructions(group) {
+  const raw = String(group.instructions || "");
+  const i = raw.indexOf("[[SUMMARY]]");
+  if (i < 0) return { instructions: raw.trim(), summary: "" };
+  return {
+    instructions: raw.slice(0, i).trim(),
+    summary: raw.slice(i + "[[SUMMARY]]".length).trim(),
+  };
+}
+
+const normType = (t) => String(t || "").toLowerCase().replace(/[\s-]+/g, "_");
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
 
 export default function TestPage() {
   const { testId, passageNumber } = useParams();
@@ -34,18 +77,14 @@ export default function TestPage() {
   const awayRef = useRef(false);
   const warningCountRef = useRef(0);
   const submitTestRef = useRef(null);
-  
+
   const passages = test?.passages || [];
 
   const questions = useMemo(
     () =>
       passages.flatMap((passage) =>
         (passage.question_groups || []).flatMap((group) =>
-          (group.questions || []).map((question) => ({
-            ...question,
-            group,
-            passage,
-          }))
+          (group.questions || []).map((question) => ({ ...question, group, passage }))
         )
       ),
     [passages]
@@ -55,6 +94,9 @@ export default function TestPage() {
     (q) => String(answers[q.id] ?? "").trim() !== ""
   ).length;
 
+  const setAnswer = (id, value) => setAnswers((prev) => ({ ...prev, [id]: value }));
+
+  /* ───────── start / countdown ───────── */
   async function handleStartTest() {
     try {
       if (!document.fullscreenElement) {
@@ -63,9 +105,6 @@ export default function TestPage() {
     } catch (err) {
       console.log("Fullscreen ochilmadi:", err);
     }
-
-    // Countdown faqat foydalanuvchi Start Test tugmasini
-    // bosgandan keyin boshlanadi.
     setCountdown(1);
   }
 
@@ -73,10 +112,7 @@ export default function TestPage() {
     if (loading || !test || result || started || countdown === 0) return;
 
     if (countdown < 4) {
-      const timer = setTimeout(() => {
-        setCountdown((prev) => prev + 1);
-      }, 1000);
-
+      const timer = setTimeout(() => setCountdown((prev) => prev + 1), 1000);
       return () => clearTimeout(timer);
     }
 
@@ -84,14 +120,12 @@ export default function TestPage() {
       setStarted(true);
       setCountdown(null);
     }, 800);
-
     return () => clearTimeout(timer);
   }, [loading, test, result, started, countdown]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
       const key = event.key.toLowerCase();
-
       if (
         event.key === "F12" ||
         event.key === "F5" ||
@@ -102,56 +136,58 @@ export default function TestPage() {
         event.stopPropagation();
       }
     };
-
     window.addEventListener("keydown", handleKeyDown, true);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown, true);
-    };
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, []);
 
   function scrollToQuestion(questionId) {
-    document.getElementById(`q-${questionId}`)?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
+    const el =
+      document.getElementById(`qrow-${questionId}`) ||
+      document.getElementById(`q-${questionId}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
+
+  /* ───────── marking (paragraf bo'yicha) ───────── */
+  function blockElementOf(node) {
+    const el = node?.nodeType === 3 ? node.parentElement : node;
+    return el?.closest?.("[data-block]") || null;
+  }
+
   function handlePassageContextMenu(event, passage) {
     event.preventDefault();
-  
+
     const selection = window.getSelection();
-    const selectedText = selection?.toString();
-  
-    if (selectedText?.trim()) {
-      const readingText = event.currentTarget;
+    if (selection && selection.rangeCount && selection.toString().trim()) {
       const range = selection.getRangeAt(0);
-  
-      if (!readingText.contains(range.commonAncestorContainer)) {
+      const startEl = blockElementOf(range.startContainer);
+      const endEl = blockElementOf(range.endContainer);
+
+      // faqat bitta paragraf ichidagi belgilashga ruxsat
+      if (!startEl || startEl !== endEl) {
         setMarkMenu(null);
         return;
       }
-  
+
       const preRange = range.cloneRange();
-      preRange.selectNodeContents(readingText);
+      preRange.selectNodeContents(startEl);
       preRange.setEnd(range.startContainer, range.startOffset);
-  
+
       const start = preRange.toString().length;
       const end = start + range.toString().length;
-  
+
       setMarkMenu({
         x: event.clientX,
         y: event.clientY,
         action: "mark",
         passageId: passage.id,
+        block: Number(startEl.dataset.block),
         start,
         end,
       });
-  
       return;
     }
-  
-    const markedElement = event.target.closest(".marked-word");
-  
+
+    const markedElement = event.target.closest?.(".marked-word");
     if (markedElement) {
       setMarkMenu({
         x: event.clientX,
@@ -166,25 +202,29 @@ export default function TestPage() {
 
   function addMark() {
     if (!markMenu || markMenu.action !== "mark") return;
-  
-    const { passageId, start, end } = markMenu;
-  
+    const { passageId, block, start, end } = markMenu;
     if (start >= end) return;
-  
+
     setMarkedWords((prev) => [
-      ...prev,
-      {
-        id: `${Date.now()}-${Math.random()}`,
-        passageId,
-        start,
-        end,
-      },
+      // ustma-ust tushgan eski belgilar olib tashlanadi
+      ...prev.filter(
+        (m) =>
+          !(m.passageId === passageId && m.block === block && m.start < end && m.end > start)
+      ),
+      { id: `${Date.now()}-${Math.random()}`, passageId, block, start, end },
     ]);
-  
+
     window.getSelection()?.removeAllRanges();
     setMarkMenu(null);
   }
 
+  function removeMark() {
+    if (!markMenu || markMenu.action !== "remove") return;
+    setMarkedWords((prev) => prev.filter((m) => m.id !== markMenu.markId));
+    setMarkMenu(null);
+  }
+
+  /* ───────── load ───────── */
   useEffect(() => {
     let cancelled = false;
 
@@ -197,42 +237,27 @@ export default function TestPage() {
         let duration;
 
         if (isFull) {
-          const response = await api.get(
-            `reading/tests/${testId}/full/`
-          );
+          const response = await api.get(`reading/tests/${testId}/full/`);
           data = response.data;
           duration = data.duration_minutes || 60;
         } else {
-          const response = await api.get(
-            `reading/tests/${testId}/`
-          );
-
+          const response = await api.get(`reading/tests/${testId}/`);
           const selected = response.data.passages?.find(
             (p) => Number(p.number) === Number(passageNumber)
           );
+          if (!selected) throw new Error("Bu passage topilmadi.");
 
-          if (!selected) {
-            throw new Error("Bu passage topilmadi.");
-          }
-
-          data = {
-            ...response.data,
-            passages: [selected],
-          };
-
+          data = { ...response.data, passages: [selected] };
           duration = selected.duration_minutes || 20;
         }
 
         if (cancelled) return;
-
         setTest(data);
         setRemaining(duration * 60);
       } catch (err) {
         if (!cancelled) {
           setError(
-            err.response?.data?.detail ||
-              err.message ||
-              "Testni yuklashda xatolik yuz berdi."
+            err.response?.data?.detail || err.message || "Testni yuklashda xatolik yuz berdi."
           );
         }
       } finally {
@@ -241,49 +266,12 @@ export default function TestPage() {
     }
 
     loadTest();
-
     return () => {
       cancelled = true;
     };
   }, [testId, passageNumber, isFull]);
 
-  function renderPassageText(passage) {
-    const marks = markedWords
-      .filter((mark) => mark.passageId === passage.id)
-      .sort((a, b) => a.start - b.start);
-
-    const content = passage.content || [];
-    const text = typeof passage.content === "string"
-    ? passage.content
-    : "";
-
-    const parts = [];
-    let cursor = 0;
-
-    marks.forEach((mark) => {
-      // Ustma-ust belgilarni o'tkazib yuborish
-      if (mark.start < cursor || mark.end > text.length) return;
-
-      parts.push(text.slice(cursor, mark.start));
-
-      parts.push(
-        <mark
-          key={mark.id}
-          className="marked-word"
-          data-mark-id={mark.id}
-        >
-          {text.slice(mark.start, mark.end)}
-        </mark>
-      );
-
-      cursor = mark.end;
-    });
-
-    parts.push(text.slice(cursor));
-
-    return parts;
-  }
-
+  /* ───────── timer ───────── */
   useEffect(() => {
     if (!started || loading || result) return;
 
@@ -291,15 +279,9 @@ export default function TestPage() {
       setRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-
-          // Vaqt tugashi bilan avtomatik submit
-          setTimeout(() => {
-            submitTestRef.current?.();
-          }, 0);
-
+          setTimeout(() => submitTestRef.current?.(), 0);
           return 0;
         }
-
         return prev - 1;
       });
     }, 1000);
@@ -307,64 +289,7 @@ export default function TestPage() {
     return () => clearInterval(timer);
   }, [started, loading, result]);
 
-
-  function formatTime(seconds) {
-    const minutes = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-
-    return `${String(minutes).padStart(2, "0")}:${String(
-      secs
-    ).padStart(2, "0")}`;
-  }
-
-
-  // Sentence Completion uchun gap ichida javob maydonini chiqaradi.
-  // Admin prompt ichida {{blank}} yoki kamida 3 ta pastki chiziq (_____) ishlatishi mumkin.
-  function renderSentencePrompt(question) {
-    const prompt = String(question.prompt || "");
-    const blankPattern = /(\{\{blank\}\}|_{3,}|\[blank\])/gi;
-    const parts = prompt.split(blankPattern);
-    const hasBlank = parts.length > 1;
-
-    const answerInput = (
-      <input
-        id={`q-${question.id}`}
-        className="sentence-inline-input"
-        type="text"
-        value={answers[question.id] ?? ""}
-        readOnly={reviewing}
-        disabled={reviewing}
-        aria-label={`Question ${question.number} answer`}
-        placeholder={String(question.number)}
-        onChange={(event) =>
-          setAnswers((prev) => ({
-            ...prev,
-            [question.id]: event.target.value,
-          }))
-        }
-      />
-    );
-
-    if (!hasBlank) {
-      return (
-        <>
-          <span>{prompt} </span>
-          {answerInput}
-        </>
-      );
-    }
-
-    let inserted = false;
-    return parts.map((part, index) => {
-      if (/^(\{\{blank\}\}|_{3,}|\[blank\])$/i.test(part)) {
-        if (inserted) return null;
-        inserted = true;
-        return <React.Fragment key={`blank-${index}`}>{answerInput}</React.Fragment>;
-      }
-      return <React.Fragment key={`text-${index}`}>{part}</React.Fragment>;
-    });
-  }
-
+  /* ───────── submit ───────── */
   async function submitTest() {
     if (submitting || result || !test) return;
 
@@ -374,44 +299,27 @@ export default function TestPage() {
     try {
       const payload = {
         answers,
-        ...(isFull
-          ? { test_id: Number(testId) }
-          : { passage_id: passages[0].id }),
+        ...(isFull ? { test_id: Number(testId) } : { passage_id: passages[0].id }),
       };
-
-      const response = await api.post(
-        "reading/submit/",
-        payload
-      );
-
+      const response = await api.post("reading/submit/", payload);
       setResult(response.data);
     } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-          "Natijani saqlashda xatolik yuz berdi."
-      );
+      setError(err.response?.data?.detail || "Natijani saqlashda xatolik yuz berdi.");
     } finally {
       setSubmitting(false);
     }
   }
-
-  // Har renderda eng so'nggi submit funksiyasini saqlaymiz
   submitTestRef.current = submitTest;
 
+  /* ───────── anti-cheat warnings ───────── */
   useEffect(() => {
-    // Test boshlanmaguncha tashqariga chiqish/fullscreen warning
-    // hisoblanmaydi.
     if (loading || result || !test || !started) return;
 
     function warnUser(reason = "tab") {
-      // blur, visibilitychange va fullscreenchange bir hodisa uchun
-      // ikkita ogohlantirish bermasligi kerak.
       if (awayRef.current) return;
-
       awayRef.current = true;
 
       const nextCount = warningCountRef.current + 1;
-
       warningCountRef.current = nextCount;
       setWarningCount(nextCount);
 
@@ -425,63 +333,32 @@ export default function TestPage() {
         return;
       }
 
-      setWarningMessage(
-        "Ikkinchi ogohlantirish qayd etildi. Test avtomatik topshirilmoqda."
-      );
+      setWarningMessage("Ikkinchi ogohlantirish qayd etildi. Test avtomatik topshirilmoqda.");
       setShowWarning(true);
-
-      // Ikkinchi ogohlantirishda avtomatik topshirish
       submitTestRef.current?.();
     }
 
-    function handleVisibilityChange() {
-      if (document.hidden) {
-        warnUser("tab");
-      } else if (document.hasFocus()) {
-        awayRef.current = false;
-      }
-    }
+    const handleVisibilityChange = () => {
+      if (document.hidden) warnUser("tab");
+      else if (document.hasFocus()) awayRef.current = false;
+    };
+    const handleBlur = () => warnUser("tab");
+    const handleFocus = () => {
+      if (!document.hidden && document.fullscreenElement) awayRef.current = false;
+    };
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement) warnUser("fullscreen");
+      else awayRef.current = false;
+    };
 
-    function handleBlur() {
-      warnUser("tab");
-    }
-
-    function handleFocus() {
-      if (!document.hidden && document.fullscreenElement) {
-        awayRef.current = false;
-      }
-    }
-
-    function handleFullscreenChange() {
-      // Foydalanuvchi ESC yoki browser controls orqali
-      // fullscreen'dan chiqsa warning beramiz.
-      if (!document.fullscreenElement) {
-        warnUser("fullscreen");
-      } else {
-        awayRef.current = false;
-      }
-    }
-
-    document.addEventListener(
-      "visibilitychange",
-      handleVisibilityChange
-    );
-    document.addEventListener(
-      "fullscreenchange",
-      handleFullscreenChange
-    );
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
     window.addEventListener("blur", handleBlur);
     window.addEventListener("focus", handleFocus);
 
     return () => {
-      document.removeEventListener(
-        "visibilitychange",
-        handleVisibilityChange
-      );
-      document.removeEventListener(
-        "fullscreenchange",
-        handleFullscreenChange
-      );
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
       window.removeEventListener("blur", handleBlur);
       window.removeEventListener("focus", handleFocus);
     };
@@ -493,6 +370,254 @@ export default function TestPage() {
     }
   }, [result]);
 
+  /* ───────── passage render ───────── */
+  function renderBlockText(passageId, blockIndex, text) {
+    const marks = markedWords
+      .filter((m) => m.passageId === passageId && m.block === blockIndex)
+      .sort((a, b) => a.start - b.start);
+
+    const parts = [];
+    let cursor = 0;
+
+    marks.forEach((mark) => {
+      if (mark.start < cursor || mark.end > text.length) return;
+      parts.push(text.slice(cursor, mark.start));
+      parts.push(
+        <mark key={mark.id} className="marked-word" data-mark-id={mark.id}>
+          {text.slice(mark.start, mark.end)}
+        </mark>
+      );
+      cursor = mark.end;
+    });
+    parts.push(text.slice(cursor));
+    return parts;
+  }
+
+  function renderPassage(passage) {
+    return parsePassageContent(passage.content).map((b, i) =>
+      b.type === "heading" ? (
+        <h4 className="passage-subheading" key={i}>
+          {b.text}
+        </h4>
+      ) : (
+        <p className="passage-para" key={i}>
+          {b.label && <span className="para-label">{b.label}</span>}
+          <span className="para-text" data-block={i}>
+            {renderBlockText(passage.id, i, b.text)}
+          </span>
+        </p>
+      )
+    );
+  }
+
+  /* ───────── question render ───────── */
+  function renderInlineInput(question, extraClass = "") {
+    return (
+      <input
+        id={`q-${question.id}`}
+        className={`sentence-inline-input ${extraClass}`}
+        type="text"
+        value={answers[question.id] ?? ""}
+        readOnly={reviewing}
+        disabled={reviewing}
+        autoComplete="off"
+        aria-label={`Question ${question.number} answer`}
+        placeholder={String(question.number)}
+        onChange={(e) => setAnswer(question.id, e.target.value)}
+      />
+    );
+  }
+
+  function renderSentencePrompt(question) {
+    const prompt = String(question.prompt || "");
+    const blankPattern = /(\{\{blank\}\}|_{3,}|\[blank\])/gi;
+    const parts = prompt.split(blankPattern);
+
+    if (parts.length === 1) {
+      return (
+        <>
+          <span>{prompt} </span>
+          {renderInlineInput(question)}
+        </>
+      );
+    }
+
+    let inserted = false;
+    return parts.map((part, index) => {
+      if (/^(\{\{blank\}\}|_{3,}|\[blank\])$/i.test(part)) {
+        if (inserted) return null;
+        inserted = true;
+        return <React.Fragment key={index}>{renderInlineInput(question)}</React.Fragment>;
+      }
+      return <React.Fragment key={index}>{part}</React.Fragment>;
+    });
+  }
+
+  function renderSummary(group, summaryText) {
+    const parts = summaryText.split(/\[(\d+)\]/);
+    return (
+      <div className="summary-box">
+        {parts.map((part, i) => {
+          if (i % 2 === 0) return <React.Fragment key={i}>{part}</React.Fragment>;
+          const q = (group.questions || []).find((x) => Number(x.number) === Number(part));
+          return q ? (
+            <span id={`qrow-${q.id}`} key={i}>
+              {renderInlineInput(q)}
+            </span>
+          ) : (
+            <b key={i}>({part})</b>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function renderRadioQuestion(question) {
+    const current = answers[question.id] ?? "";
+    return (
+      <div className="cdi-question" id={`qrow-${question.id}`} key={question.id}>
+        <div className="question-prompt">
+          <span className="question-number">{question.number}.</span>
+          <span>{question.prompt}</span>
+        </div>
+        <div className="radio-list">
+          {(question.options || []).map((option, i) => {
+            const { key, text } = splitOption(option);
+            const showKey = key !== text;
+            return (
+              <label className={`radio-option ${current === key ? "checked" : ""}`} key={i}>
+                <input
+                  type="radio"
+                  name={`q-${question.id}`}
+                  value={key}
+                  checked={current === key}
+                  disabled={reviewing}
+                  onChange={() => setAnswer(question.id, key)}
+                />
+                {showKey && <b>{key}</b>}
+                <span>{text}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function renderSelectQuestion(question, labelText) {
+    const options = (question.options || []).map(splitOption);
+    return (
+      <div className="cdi-question" id={`qrow-${question.id}`} key={question.id}>
+        <label htmlFor={`q-${question.id}`}>
+          <span className="question-number">{question.number}.</span>
+          <span>{labelText ?? question.prompt}</span>
+        </label>
+        <select
+          id={`q-${question.id}`}
+          value={answers[question.id] ?? ""}
+          disabled={reviewing}
+          onChange={(e) => setAnswer(question.id, e.target.value)}
+        >
+          <option value="">Select your answer</option>
+          {options.map((o, i) => (
+            <option key={i} value={o.key}>
+              {o.key}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+
+  function renderTextQuestion(question) {
+    return (
+      <div className="cdi-question" id={`qrow-${question.id}`} key={question.id}>
+        <label htmlFor={`q-${question.id}`}>
+          <span className="question-number">{question.number}.</span>
+          <span>{question.prompt}</span>
+        </label>
+        <input
+          id={`q-${question.id}`}
+          type="text"
+          autoComplete="off"
+          readOnly={reviewing}
+          value={answers[question.id] ?? ""}
+          onChange={(e) => setAnswer(question.id, e.target.value)}
+          placeholder="Type your answer..."
+        />
+      </div>
+    );
+  }
+
+  function renderGroup(group) {
+    const type = normType(group.question_type);
+    const { instructions, summary } = splitInstructions(group);
+    const qs = group.questions || [];
+
+    let body;
+    switch (type) {
+      case "multiple_choice":
+      case "true_false_not_given":
+      case "yes_no_not_given":
+        body = qs.map(renderRadioQuestion);
+        break;
+
+      case "matching_headings": {
+        const headings = (qs[0]?.options || []).map(splitOption);
+        body = (
+          <>
+            <div className="heading-list">
+              <strong>List of Headings</strong>
+              <ul>
+                {headings.map((h, i) => (
+                  <li key={i}>
+                    <b>{h.key}</b>
+                    <span>{h.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {qs.map((q) => renderSelectQuestion(q))}
+          </>
+        );
+        break;
+      }
+
+      case "matching_information":
+        body = qs.map((q) => renderSelectQuestion(q));
+        break;
+
+      case "sentence_completion":
+        body = qs.map((q) => (
+          <div className="sentence-completion-row" id={`qrow-${q.id}`} key={q.id}>
+            <span className="sentence-question-number">{q.number}.</span>
+            <div className="sentence-question-text">{renderSentencePrompt(q)}</div>
+          </div>
+        ));
+        break;
+
+      case "summary_completion":
+        body = summary ? (
+          renderSummary(group, summary)
+        ) : (
+          qs.map(renderTextQuestion)
+        );
+        break;
+
+      default:
+        body = qs.map(renderTextQuestion);
+    }
+
+    return (
+      <section className={`cdi-question-group type-${type}`} key={group.id}>
+        <h3>{group.title || group.question_type}</h3>
+        {instructions && <p className="group-instructions">{instructions}</p>}
+        {body}
+      </section>
+    );
+  }
+
+  /* ───────── early returns ───────── */
   if (loading) return <p>Test yuklanmoqda...</p>;
   if (error && !test) return <p>{error}</p>;
   if (!test) return <p>Test topilmadi.</p>;
@@ -505,9 +630,7 @@ export default function TestPage() {
 
           <p className="res-eyebrow">IELTS READING</p>
           <h1>Test yakunlandi!</h1>
-          <p className="res-subtitle">
-            Ajoyib! Test natijangiz saqlandi.
-          </p>
+          <p className="res-subtitle">Ajoyib! Test natijangiz saqlandi.</p>
 
           <div className="res-score">
             <span>{result.score}</span>
@@ -519,10 +642,7 @@ export default function TestPage() {
             <div
               className="res-progress-fill"
               style={{
-                width: `${Math.max(
-                  0,
-                  Math.min(100, Number(result.percentage) || 0)
-                )}%`,
+                width: `${Math.max(0, Math.min(100, Number(result.percentage) || 0))}%`,
               }}
             />
           </div>
@@ -542,19 +662,13 @@ export default function TestPage() {
           </div>
 
           <div className="res-actions">
-            <button
-              className="res-review-button"
-              onClick={() => setReviewing(true)}
-            >
+            <button className="res-review-button" onClick={() => setReviewing(true)}>
               <span>⌕</span>
               Review my answers
               <span className="res-review-arrow">→</span>
             </button>
 
-            <button
-              className="res-dashboard-button"
-              onClick={() => navigate("/dashboard")}
-            >
+            <button className="res-dashboard-button" onClick={() => navigate("/dashboard")}>
               ← Return to dashboard
             </button>
           </div>
@@ -567,7 +681,7 @@ export default function TestPage() {
     );
   }
 
-  
+  /* ───────── main ───────── */
   return (
     <main className={`cdi-app ${theme} ${reviewing ? "review-mode" : ""}`}>
       {!started && (
@@ -575,45 +689,27 @@ export default function TestPage() {
           {countdown === 0 ? (
             <div className="countdown-content">
               <div className="countdown-label">READY?</div>
-
               <div className="countdown-number">IELTS</div>
-
-              <p>
-                Test boshlanadi va avtomatik ravishda to'liq ekran rejimiga o'tadi!
-              </p>
-
-              <button
-                type="button"
-                className="start-test-button"
-                onClick={handleStartTest}
-              >
+              <p>Test boshlanadi va avtomatik ravishda to'liq ekran rejimiga o'tadi!</p>
+              <button type="button" className="start-test-button" onClick={handleStartTest}>
                 Start Test →
               </button>
             </div>
           ) : (
             <div className="countdown-content" key={countdown}>
               <div className="countdown-label">GET READY</div>
-
-              <div className="countdown-number">
-                {countdown <= 3 ? countdown : "GO!"}
-              </div>
-
-              <p>
-                {countdown <= 3
-                  ? "Your test is about to begin..."
-                  : "GOOD LUCK!"}
-              </p>
+              <div className="countdown-number">{countdown <= 3 ? countdown : "GO!"}</div>
+              <p>{countdown <= 3 ? "Your test is about to begin..." : "GOOD LUCK!"}</p>
             </div>
           )}
         </div>
       )}
+
       <header className="cdi-header">
         <div className="cdi-brand">
           <span className="brand-mark">EC</span>
           <strong>EnglishCentercds</strong>
-          <span className="test-mode">
-            {isFull ? "Full Reading" : `Passage ${passageNumber}`}
-          </span>
+          <span className="test-mode">{isFull ? "Full Reading" : `Passage ${passageNumber}`}</span>
         </div>
 
         <div className="cdi-header-right">
@@ -653,24 +749,15 @@ export default function TestPage() {
 
               <label>Appearance</label>
               <div className="setting-options">
-                <button
-                  className={theme === "light" ? "selected" : ""}
-                  onClick={() => setTheme("light")}
-                >
+                <button className={theme === "light" ? "selected" : ""} onClick={() => setTheme("light")}>
                   ☀ Light
                 </button>
-                <button
-                  className={theme === "dark" ? "selected" : ""}
-                  onClick={() => setTheme("dark")}
-                >
+                <button className={theme === "dark" ? "selected" : ""} onClick={() => setTheme("dark")}>
                   ☾ Dark
                 </button>
               </div>
 
-              <button
-                className="settings-close"
-                onClick={() => setSettingsOpen(false)}
-              >
+              <button className="settings-close" onClick={() => setSettingsOpen(false)}>
                 Close settings
               </button>
             </div>
@@ -681,10 +768,7 @@ export default function TestPage() {
       {error && <div className="cdi-error">{error}</div>}
 
       <div className="cdi-workspace">
-        <section
-          className="reading-pane"
-          style={{ width: `${split}%` }}
-        >
+        <section className="reading-pane" style={{ width: `${split}%` }}>
           {passages.map((passage) => (
             <article className="reading-content" key={passage.id}>
               <div className="pane-heading">
@@ -696,11 +780,9 @@ export default function TestPage() {
 
               <div
                 className={`reading-text font-${fontSize}`}
-                onContextMenu={(event) =>
-                  handlePassageContextMenu(event, passage)
-                }
+                onContextMenu={(event) => handlePassageContextMenu(event, passage)}
               >
-                {renderPassageText(passage)}
+                {renderPassage(passage)}
               </div>
             </article>
           ))}
@@ -725,10 +807,7 @@ export default function TestPage() {
 
             const startX = Number(event.currentTarget.dataset.startX);
             const startSplit = Number(event.currentTarget.dataset.startSplit);
-            const parentWidth = Number(
-              event.currentTarget.dataset.parentWidth
-            );
-
+            const parentWidth = Number(event.currentTarget.dataset.parentWidth);
             if (!parentWidth) return;
 
             const delta = ((event.clientX - startX) / parentWidth) * 100;
@@ -738,10 +817,7 @@ export default function TestPage() {
           <span>⋮</span>
         </div>
 
-        <section
-          className="questions-pane"
-          style={{ width: `${100 - split}%` }}
-        >
+        <section className="questions-pane" style={{ width: `${100 - split}%` }}>
           <div className="questions-content">
             <div className="pane-heading">
               <span>QUESTIONS</span>
@@ -751,99 +827,7 @@ export default function TestPage() {
             </div>
 
             {passages.map((passage) => (
-              <div key={passage.id}>
-                {(passage.question_groups || []).map((group) => (
-                  <section className="cdi-question-group" key={group.id}>
-                    <h3>{group.title || group.question_type}</h3>
-
-                    {group.instructions && (
-                      <p className="group-instructions">
-                        {group.instructions}
-                      </p>
-                    )}
-
-                    {(() => {
-                      const normalizedType = String(group.question_type || "")
-                        .toLowerCase()
-                        .replace(/[\s-]+/g, "_");
-                      const isSentenceCompletion =
-                        normalizedType === "sentence_completion";
-
-                      return group.questions.map((question) =>
-                        isSentenceCompletion ? (
-                          <div
-                            className="sentence-completion-row"
-                            id={`q-${question.id}-row`}
-                            key={question.id}
-                          >
-                            <span className="sentence-question-number">
-                              {question.number}.
-                            </span>
-                            <div className="sentence-question-text">
-                              {renderSentencePrompt(question)}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="cdi-question" key={question.id}>
-                            <label htmlFor={`q-${question.id}`}>
-                              <span className="question-number">
-                                {question.number}.
-                              </span>
-                              <span>{question.prompt}</span>
-                            </label>
-
-                            {question.options?.length > 0 ? (
-                              <select
-                                id={`q-${question.id}`}
-                                value={answers[question.id] ?? ""}
-                                disabled={reviewing}
-                                onChange={(event) =>
-                                  setAnswers((prev) => ({
-                                    ...prev,
-                                    [question.id]: event.target.value,
-                                  }))
-                                }
-                              >
-                                <option value="">Select your answer</option>
-                                {question.options.map((option, index) => {
-                                  const value =
-                                    typeof option === "string"
-                                      ? option
-                                      : String(option.value ?? option.label ?? "");
-                                  const label =
-                                    typeof option === "string"
-                                      ? option
-                                      : String(option.label ?? option.value ?? "");
-
-                                  return (
-                                    <option key={index} value={value}>
-                                      {label}
-                                    </option>
-                                  );
-                                })}
-                              </select>
-                            ) : (
-                              <input
-                                id={`q-${question.id}`}
-                                type="text"
-                                readOnly={reviewing}
-                                value={answers[question.id] ?? ""}
-                                onChange={(event) =>
-                                  setAnswers((prev) => ({
-                                    ...prev,
-                                    [question.id]: event.target.value,
-                                  }))
-                                }
-                                placeholder="Type your answer..."
-                              />
-                            )}
-                          </div>
-                        )
-                      );
-                    })()}
-                  </section>
-                ))}
-              </div>
+              <div key={passage.id}>{(passage.question_groups || []).map(renderGroup)}</div>
             ))}
           </div>
         </section>
@@ -855,9 +839,7 @@ export default function TestPage() {
 
           <div className="question-number-list">
             {questions.map((question, index) => {
-              const answered =
-                String(answers[question.id] ?? "").trim() !== "";
-
+              const answered = String(answers[question.id] ?? "").trim() !== "";
               return (
                 <button
                   key={question.id}
@@ -878,89 +860,63 @@ export default function TestPage() {
           </span>
 
           {reviewing ? (
-          <button
-            className="submit-test-button"
-            onClick={() => setReviewing(false)}
-          >
-            ← Back to results
-          </button>
-        ) : (
-          <button
-            className="submit-test-button"
-            onClick={submitTest}
-            disabled={submitting}
-          >
-            {submitting ? "Submitting..." : "Submit Test"}
-            <span> →</span>
-          </button>
-        )}
+            <button className="submit-test-button" onClick={() => setReviewing(false)}>
+              ← Back to results
+            </button>
+          ) : (
+            <button className="submit-test-button" onClick={submitTest} disabled={submitting}>
+              {submitting ? "Submitting..." : "Submit Test"}
+              <span> →</span>
+            </button>
+          )}
         </div>
       </footer>
+
       {markMenu && (
-  <>
-    <div
-      className="mark-menu-dismiss"
-      onClick={() => setMarkMenu(null)}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        setMarkMenu(null);
-      }}
-    />
-
-    <div
-      className="mark-context-menu"
-      style={{
-        left: Math.min(markMenu.x, window.innerWidth - 160),
-        top: Math.min(markMenu.y, window.innerHeight - 100),
-      }}
-    >
-      {markMenu.action === "mark" ? (
-        <button onClick={addMark}>
-          🖍 Mark
-        </button>
-      ) : (
-        <button onClick={removeMark}>
-          ✕ Remove
-        </button>
+        <>
+          <div
+            className="mark-menu-dismiss"
+            onClick={() => setMarkMenu(null)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMarkMenu(null);
+            }}
+          />
+          <div
+            className="mark-context-menu"
+            style={{
+              left: Math.min(markMenu.x, window.innerWidth - 160),
+              top: Math.min(markMenu.y, window.innerHeight - 100),
+            }}
+          >
+            {markMenu.action === "mark" ? (
+              <button onClick={addMark}>🖍 Mark</button>
+            ) : (
+              <button onClick={removeMark}>✕ Remove</button>
+            )}
+          </div>
+        </>
       )}
-    </div>
-  </>
-)}
-    {showWarning && (
-  <div className="warning-overlay">
-    <div
-      className={`warning-modal ${
-        warningCount >= 2 ? "warning-danger" : ""
-      }`}
-    >
-      <div className="warning-icon">
-        {warningCount >= 2 ? "⛔" : "⚠️"}
-      </div>
 
-      <h2>
-        {warningCount >= 2
-          ? "Test yakunlanmoqda!"
-          : "Diqqat! Ogohlantirish"}
-      </h2>
+      {showWarning && (
+        <div className="warning-overlay">
+          <div className={`warning-modal ${warningCount >= 2 ? "warning-danger" : ""}`}>
+            <div className="warning-icon">{warningCount >= 2 ? "⛔" : "⚠️"}</div>
 
-      <p>{warningMessage}</p>
+            <h2>{warningCount >= 2 ? "Test yakunlanmoqda!" : "Diqqat! Ogohlantirish"}</h2>
 
-      <div className="warning-counter">
-        Ogohlantirish: {warningCount}/2
-      </div>
+            <p>{warningMessage}</p>
 
-      {warningCount < 2 && (
-        <button
-          className="warning-confirm"
-          onClick={() => setShowWarning(false)}
-        >
-          Tushundim, davom etish
-        </button>
+            <div className="warning-counter">Ogohlantirish: {warningCount}/2</div>
+
+            {warningCount < 2 && (
+              <button className="warning-confirm" onClick={() => setShowWarning(false)}>
+                Tushundim, davom etish
+              </button>
+            )}
+          </div>
+        </div>
       )}
-    </div>
-  </div>
-)}
     </main>
   );
-
 }
