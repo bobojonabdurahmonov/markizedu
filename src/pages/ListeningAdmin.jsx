@@ -348,19 +348,11 @@ function normalizeGroup(group) {
   return {
     id: group.id ?? null,
     title: group.title || "",
-    instructions:
-      group.instructions || "",
-    question_type:
-      group.question_type ||
-      "multiple_choice",
-    order: Number(
-      group.order || 1
-    ),
-    questions: (
-      group.questions || []
-    ).map(
-      normalizeQuestion
-    ),
+    instructions: group.instructions || "",
+    question_type: group.question_type || "multiple_choice",
+    order: Number(group.order || 1),
+    image: group.image || null,
+    questions: (group.questions || []).map(normalizeQuestion),
   };
 }
 
@@ -418,6 +410,10 @@ export default function ListeningAdmin() {
 
   const [sections, setSections] =
     useState([]);
+  const numberedSections = useMemo(
+    () => renumber(sections),
+    [sections]
+  );
 
   const [activeSection, setActiveSection] =
     useState(1);
@@ -434,18 +430,6 @@ export default function ListeningAdmin() {
   const [jsonOpen, setJsonOpen] = useState(false);
   const [jsonText, setJsonText] = useState("");
   const [jsonError, setJsonError] = useState("");
-  
-  useEffect(() => {
-    setSections((prev) => {
-      const next = renumber(prev);
-      const same = next.every((s, si) =>
-        s.question_groups.every((g, gi) =>
-          g.questions.every((q, qi) => q.number === prev[si].question_groups[gi].questions[qi].number)
-        )
-      );
-      return same ? prev : next;
-    });
-  }, [sections]);
 
 
   // =======================================================
@@ -694,12 +678,9 @@ export default function ListeningAdmin() {
 
   function getActiveSection() {
     return (
-      sections.find(
-        (section) =>
-          section.number ===
-          activeSection
-      ) ||
-      null
+      numberedSections.find(
+        (section) => section.number === activeSection
+      ) || null
     );
   }
 
@@ -1268,20 +1249,31 @@ export default function ListeningAdmin() {
   }
   
   async function uploadGroupImage(groupIndex, file) {
-    if (!file) return;
-    try {
-      setError("");
-      const fd = new FormData();
-      fd.append("image", file);
-      const { data } = await api.post("listening/admin/upload-image/", fd);
-      updateGroup(groupIndex, "image", data.url);
-    } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-          (err.response?.data ? JSON.stringify(err.response.data) : "Rasmni yuklashda xatolik.")
-      );
+      if (!file) return;
+    
+      try {
+        setError("");
+    
+        const fd = new FormData();
+        fd.append("image", file);
+    
+        const { data } = await api.post(
+          "listening/admin/upload-image/",
+          fd
+        );
+    
+        updateGroup(groupIndex, "image", data.path);
+    
+        setSuccess("Rasm muvaffaqiyatli yuklandi.");
+      } catch (err) {
+        console.error(err);
+    
+        setError(
+          err.response?.data?.detail ||
+          "Rasmni yuklashda xatolik."
+        );
+      }
     }
-  }
   
   function importQuestionsJson(raw) {
     setJsonError("");
@@ -1339,360 +1331,193 @@ export default function ListeningAdmin() {
   // =======================================================
 
   const saveTest = async () => {
+    if (saving) return;
+  
+    if (!test?.title?.trim()) {
+      setError("Test nomini kiriting.");
+      return;
+    }
+  
+    // Modelda audio majburiy bo'lgani uchun
+    // yangi testga audio talab qilamiz.
+    if (!test.id && !audioFile) {
+      setError("Yangi test uchun audio fayl tanlang.");
+      return;
+    }
+  
     setSaving(true);
     setError("");
     setSuccess("");
-
+  
     try {
       let testId = test.id;
-
-      // =====================================================
-      // 1. YANGI TEST YARATISH
-      // =====================================================
-
+  
+      // =========================================
+      // 1. TESTNI YARATISH
+      // =========================================
+  
+      const testFormData = new FormData();
+  
+      testFormData.append("title", test.title.trim());
+      testFormData.append("description", test.description || "");
+      testFormData.append(
+        "is_published",
+        test.is_published ? "true" : "false"
+      );
+  
+      if (audioFile) {
+        testFormData.append("audio", audioFile);
+      }
+  
       if (!testId) {
-        const formData = new FormData();
-
-        formData.append(
-          "title",
-          test.title || ""
-        );
-
-        formData.append(
-          "description",
-          test.description || ""
-        );
-
-        formData.append(
-          "is_published",
-          test.is_published
-            ? "true"
-            : "false"
-        );
-
-        if (audioFile) {
-          formData.append(
-            "audio",
-            audioFile
-          );
-        }
-
-        console.log("TEST YARATILMOQDA...");
-
         const response = await api.post(
           "listening/admin/tests/",
-          formData
+          testFormData
         );
-
+  
         testId = response.data.id;
-
-        console.log(
-          "YANGI TEST ID:",
-          testId
-        );
-
+  
         if (!testId) {
-          throw new Error(
-            "Backend test ID qaytarmadi."
-          );
+          throw new Error("Backend test ID qaytarmadi.");
         }
-      }
-
-      // =====================================================
-      // 2. TEST DETAILNI BACKENDDAN QAYTA OLISH
-      // =====================================================
-
-      console.log(
-        "TEST DETAIL QAYTA OLINMOQDA:",
-        testId
-      );
-
-      const detailResponse =
-        await api.get(
-          `listening/admin/tests/${testId}/`
+      } else {
+        // =========================================
+        // 2. MAVJUD TESTNI UPDATE QILISH
+        // =========================================
+  
+        await api.patch(
+          `listening/admin/tests/${testId}/`,
+          testFormData
         );
-
-      console.log(
-        "BACKEND TEST DETAIL:",
-        detailResponse.data
+      }
+  
+      // =========================================
+      // 3. BACKENDDAN SECTIONLARNI OLISH
+      // =========================================
+  
+      const detailResponse = await api.get(
+        `listening/admin/tests/${testId}/`
       );
-
+  
       const backendSections = (
         detailResponse.data.sections || []
       ).map(normalizeSection);
-
-      console.log(
-        "BACKEND SECTIONLAR:",
-        backendSections
-      );
-
-      if (
-        backendSections.length === 0
-      ) {
+  
+      if (backendSections.length !== 4) {
         throw new Error(
-          "Backendda ushbu test uchun Sectionlar topilmadi."
+          `Backend 4 ta Section qaytarishi kerak. Hozir: ${backendSections.length} ta.`
         );
       }
-
-      // =====================================================
-      // 3. FRONTEND MA'LUMOT + BACKEND ID
-      // =====================================================
-
-      const mergedSections = DEFAULT_SECTIONS.map(
-          (number) => {
-
-            // Hozirgi React state
-            const localSection =
-              sections.find(
-                (section) =>
-                  Number(
-                    section.number
-                  ) === number
-              );
-
-            // Backenddagi haqiqiy section
-            const backendSection =
-              backendSections.find(
-                (section) =>
-                  Number(
-                    section.number
-                  ) === number
-              );
-
-            console.log(
-              `SECTION ${number} MERGE:`,
-              {
-                localSection,
-                backendSection,
-              }
-            );
-
-            if (!backendSection) {
-              throw new Error(
-                `Section ${number} backenddan topilmadi.`
-              );
-            }
-
-            if (!backendSection.id) {
-              throw new Error(
-                `Section ${number} backenddan ID qaytarmadi.`
-              );
-            }
-
-            return {
-              // frontenddagi title,
-              // instructions,
-              // groups,
-              // questions saqlanadi
-              ...(localSection ||
-                emptySection(number)),
-
-              // ID FAQAT backenddan
-              id:
-                backendSection.id,
-
-              // test ham backenddan
-              test:
-                backendSection.test ||
-                testId,
-
-              number:
-                backendSection.number ||
-                number,
-
-              title:
-                localSection?.title ||
-                backendSection.title ||
-                `Section ${number}`,
-
-              instructions:
-                localSection?.instructions ??
-                backendSection.instructions ??
-                "",
-
-              order:
-                localSection?.order ||
-                backendSection.order ||
-                number,
-
-              question_groups:
-                localSection?.question_groups ||
-                [],
-            };
-          }
+  
+      // =========================================
+      // 4. LOCAL SECTION + BACKEND ID
+      // =========================================
+  
+      const mergedSections = DEFAULT_SECTIONS.map((number) => {
+        const localSection = sections.find(
+          (section) => Number(section.number) === number
         );
-
-      console.log(
-        "PATCH QILINADIGAN SECTIONLAR:",
-        sectionsToSave
-      );
-
-      // =====================================================
-      // 4. TESTNI UPDATE QILISH
-      // =====================================================
-
-      const testFormData =
-        new FormData();
-
-      testFormData.append(
-        "title",
-        test.title || ""
-      );
-
-      testFormData.append(
-        "description",
-        test.description || ""
-      );
-
-      testFormData.append(
-        "is_published",
-        test.is_published
-          ? "true"
-          : "false"
-      );
-
-      if (audioFile) {
-        testFormData.append(
-          "audio",
-          audioFile
+  
+        const backendSection = backendSections.find(
+          (section) => Number(section.number) === number
         );
-      }
-
-      await api.patch(
-        `listening/admin/tests/${testId}/`,
-        testFormData
-      );
-
-      console.log(
-        "TEST UPDATE QILINDI:",
-        testId
-      );
-
-      // =====================================================
-      // 5. SECTIONLARNI PATCH QILISH
-      // =====================================================
-
-      for (
-        const section of sectionsToSave
-      ) {
-        console.log(
-          `SECTION ${section.number} SAQLANMOQDA:`,
-          section
-        );
-
-        if (!section.id) {
+  
+        if (!backendSection?.id) {
           throw new Error(
-            `Section ${section.number} uchun ID topilmadi.`
+            `Section ${number} uchun backend ID topilmadi.`
           );
         }
-
-        const payload = {
-          number:
-            section.number,
-
+  
+        return {
+          ...(localSection || emptySection(number)),
+  
+          id: backendSection.id,
+          test: testId,
+          number: backendSection.number,
           title:
-            section.title ||
-            `Section ${section.number}`,
-
+            localSection?.title ||
+            backendSection.title ||
+            `Section ${number}`,
           instructions:
-            section.instructions ||
-            "",
-
-          order:
-            section.order ||
-            section.number,
-
-          question_groups: buildGroupsPayload(section.question_groups || []),
+            localSection?.instructions ?? "",
+          order: number,
+          question_groups:
+            localSection?.question_groups || [],
         };
-
-        const sectionResponse =
-          await api.patch(
-            `listening/admin/sections/${section.id}/`,
-            payload
-          );
-
-        console.log(
-          `SECTION ${section.number} SAQLANDI:`,
-          sectionResponse.data
+      });
+  
+      // Barcha savollarni 1–40 tartibida raqamlash
+      const sectionsToSave = renumber(mergedSections);
+  
+      // =========================================
+      // 5. SECTIONLARNI SAQLASH
+      // =========================================
+  
+      for (const section of sectionsToSave) {
+        const payload = {
+          number: section.number,
+          title: section.title || `Section ${section.number}`,
+          instructions: section.instructions || "",
+          order: section.order || section.number,
+  
+          question_groups: buildGroupsPayload(
+            section.question_groups || []
+          ),
+        };
+  
+        await api.patch(
+          `listening/admin/sections/${section.id}/`,
+          payload
         );
       }
-
-      // =====================================================
-      // 6. STATE YANGILASH
-      // =====================================================
-
-      setSections(
-        sectionsToSave
+  
+      // =========================================
+      // 6. YAKUNIY MA'LUMOTLARNI OLISH
+      // =========================================
+  
+      const finalResponse = await api.get(
+        `listening/admin/tests/${testId}/`
       );
-
-      setTest(
-        (prev) => ({
-          ...prev,
-          ...detailResponse.data,
-          id: testId,
-        })
-      );
-
+  
+      const finalSections = (
+        finalResponse.data.sections || []
+      ).map(normalizeSection);
+  
+      setSections(finalSections);
+  
+      setTest({
+        ...finalResponse.data,
+        id: testId,
+      });
+  
+      setSelectedTestId(testId);
       setAudioFile(null);
-
+  
       await loadTests();
-
-      setSelectedTestId(
-        testId
-      );
-
-      setSuccess(
-        "Listening test muvaffaqiyatli saqlandi."
-      );
-
+  
+      setSuccess("Listening test muvaffaqiyatli saqlandi.");
+  
     } catch (err) {
-
-      console.error(
-        "SAVE LISTENING ERROR:",
-        err
-      );
-
-      console.error(
-        "Status:",
-        err.response?.status
-      );
-
-      console.error(
-        "Response:",
-        err.response?.data
-      );
-
-      let message =
-        "Saqlashda xatolik yuz berdi.";
-
-      if (
-        err.response?.status === 401
-      ) {
+      console.error("SAVE LISTENING ERROR:", err);
+      console.error("Backend response:", err.response?.data);
+  
+      let message = "Saqlashda xatolik yuz berdi.";
+  
+      if (err.response?.status === 401) {
+        message = "Login muddati tugagan. Qaytadan login qiling.";
+      } else if (err.response?.status === 403) {
+        message = "Bu amal uchun admin ruxsati kerak.";
+      } else if (err.response?.data) {
         message =
-          "Avtorizatsiya muddati tugagan. Qaytadan login qiling.";
-
-      } else if (
-        err.response?.data
-      ) {
-        message =
-          typeof err.response.data ===
-          "string"
+          typeof err.response.data === "string"
             ? err.response.data
-            : JSON.stringify(
-                err.response.data
-              );
-
-      } else if (
-        err.message
-      ) {
-        message =
-          err.message;
+            : JSON.stringify(err.response.data);
+      } else if (err.message) {
+        message = err.message;
       }
-
-      setError(
-        message
-      );
-
+  
+      setError(message);
+  
     } finally {
       setSaving(false);
     }
@@ -2747,7 +2572,16 @@ export default function ListeningAdmin() {
                       <div className="lap-group-image">
                         <label>Rasm (ixtiyoriy — Map / Plan uchun)</label>
                       
-                        {group.image && <img src={group.image} alt="Group" />}
+                        {group.image && (
+                            <img
+                              src={
+                                group.image.startsWith("http")
+                                  ? group.image
+                                  : `${api.defaults.baseURL.replace(/\/api\/?$/, "")}/media/${group.image}`
+                              }
+                              alt="Group"
+                            />
+                          )}
                       
                         <div className="lap-btn-row">
                           <label className="lap-small-add lap-file-btn">
@@ -2893,109 +2727,108 @@ export default function ListeningAdmin() {
 
                                 {/* OPTIONS */}
 
-                                {(
-                                 {CHOICE_TYPES.includes(group.question_type) && (
+                                {CHOICE_TYPES.includes(group.question_type) && (
                                   <div className="lap-options-area">
-
+                                
                                     <div className="lap-options-header">
-
-                                      <label>
-                                        Options
-                                      </label>
-
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          addOption(
-                                            groupIndex,
-                                            questionIndex
-                                          )
-                                        }
-                                      >
-                                        + Option
-                                      </button>
-
+                                      <label>Options</label>
+                                
+                                      <div className="lap-btn-row">
+                                
+                                        {question.options.length === 0 && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              updateQuestion(
+                                                groupIndex,
+                                                questionIndex,
+                                                "options",
+                                                ["", "", ""]
+                                              )
+                                            }
+                                          >
+                                            A–C tayyor
+                                          </button>
+                                        )}
+                                
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            addOption(groupIndex, questionIndex)
+                                          }
+                                        >
+                                          + Option
+                                        </button>
+                                
+                                        {group.questions.length > 1 &&
+                                          question.options.length > 0 && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                copyOptionsToGroup(
+                                                  groupIndex,
+                                                  questionIndex
+                                                )
+                                              }
+                                            >
+                                              Hammasiga nusxalash
+                                            </button>
+                                          )}
+                                
+                                      </div>
                                     </div>
-
-
-                                    {question.options.length ===
-                                    0 ? (
+                                
+                                    {question.options.length === 0 ? (
                                       <div className="lap-no-options">
                                         Variant qo'shilmagan.
                                       </div>
                                     ) : (
                                       <div className="lap-options">
-
-                                        {question.options.map(
-                                          (
-                                            option,
-                                            optionIndex
-                                          ) => (
-                                            <div
-                                              className="lap-option-row"
-                                              key={
-                                                optionIndex
+                                
+                                        {question.options.map((option, optionIndex) => (
+                                          <div
+                                            className="lap-option-row"
+                                            key={optionIndex}
+                                          >
+                                
+                                            <span>
+                                              {String.fromCharCode(65 + optionIndex)}
+                                            </span>
+                                
+                                            <input
+                                              value={option}
+                                              onChange={(event) =>
+                                                updateOption(
+                                                  groupIndex,
+                                                  questionIndex,
+                                                  optionIndex,
+                                                  event.target.value
+                                                )
+                                              }
+                                              placeholder={`Option ${String.fromCharCode(
+                                                65 + optionIndex
+                                              )}`}
+                                            />
+                                
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                removeOption(
+                                                  groupIndex,
+                                                  questionIndex,
+                                                  optionIndex
+                                                )
                                               }
                                             >
-
-                                              <span>
-                                                {String.fromCharCode(
-                                                  65 +
-                                                    optionIndex
-                                                )}
-                                              </span>
-
-                                              <input
-                                                value={
-                                                  option
-                                                }
-                                                onChange={(
-                                                  event
-                                                ) =>
-                                                  updateOption(
-                                                    groupIndex,
-                                                    questionIndex,
-                                                    optionIndex,
-                                                    event.target.value
-                                                  )
-                                                }
-                                                placeholder={`Option ${String.fromCharCode(
-                                                  65 +
-                                                    optionIndex
-                                                )}`}
-                                              />
-
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  removeOption(
-                                                    groupIndex,
-                                                    questionIndex,
-                                                    optionIndex
-                                                  )
-                                                }
-                                              >
-                                                <div className="lap-btn-row">
-                                                  {question.options.length === 0 && (
-                                                    <button type="button" onClick={() => updateQuestion(groupIndex, questionIndex, "options", ["", "", ""])}>
-                                                      A–C tayyor
-                                                    </button>
-                                                  )}
-                                                  <button type="button" onClick={() => addOption(groupIndex, questionIndex)}>+ Option</button>
-                                                  {group.questions.length > 1 && question.options.length > 0 && (
-                                                    <button type="button" onClick={() => copyOptionsToGroup(groupIndex, questionIndex)}>
-                                                      Hammasiga nusxalash
-                                                    </button>
-                                                  )}
-                                                </div>
-                                              </button>
-
-                                            </div>
-                                          )
-                                        )}
-
+                                              ✕
+                                            </button>
+                                
+                                          </div>
+                                        ))}
+                                
                                       </div>
                                     )}
+                                
                                   </div>
                                 )}
 
