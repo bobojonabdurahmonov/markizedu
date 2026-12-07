@@ -315,33 +315,33 @@ export default function Dashboard() {
       return;
     }
 
+    
     if (activeType === "Reading") {
-      const passageCount = Number(test.passage_count);
       const passages = getPassages(test);
-
-      // Full Test
-      if (
-        test.test_format === "full" &&
-        passageCount === 3
-      ) {
+      const passageCount = Number(
+        test.passage_count ?? passages.length
+      );
+    
+      // FULL TEST
+      if (passageCount === 3 || passages.length === 3) {
         navigate(`/reading/${test.id}/full`);
         return;
       }
-
-      // Alohida passage
-      if (passageCount === 1) {
+    
+      // SINGLE PASSAGE
+      if (passageCount === 1 || passages.length === 1) {
         const passageNumber = Number(passages[0]?.number);
-
+    
         if (![1, 2, 3].includes(passageNumber)) {
           console.error("Passage raqami topilmadi:", test);
           return;
         }
-
+    
         navigate(`/reading/${test.id}/passage/${passageNumber}`);
         return;
       }
-
-      console.error("Test formati yoki passage_count noto‘g‘ri:", test);
+    
+      console.error("Test formati noto'g'ri:", test);
       return;
     }
 
