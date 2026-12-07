@@ -606,3 +606,7 @@
     grid-template-columns: 1fr;
   }
 }
+
+.ap-json textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.5; }
+.ap-json-err { padding: 9px 12px; border: 1px solid var(--danger); border-radius: 8px; background: var(--danger-soft); font-size: 13px; }
+.ap-form .ap-file { margin: 0; color: var(--text); cursor: pointer; }
