@@ -24,8 +24,6 @@ const writingCategories = [
   { value: "process", label: "Process" },
 ];
 
-const WRITING_LABEL = { map: "Map", graph: "Graph", process: "Process" };
-
 function getList(data) {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.results)) return data.results;
@@ -37,47 +35,67 @@ function getPassages(test) {
   return test?.passages || test?.passage_list || [];
 }
 
-function getQuestionCount(passage) {
-  if (typeof passage?.question_count === "number") return passage.question_count;
-  const groups = passage?.question_groups || passage?.groups || [];
-  return groups.reduce((total, g) => total + (g.questions || []).length, 0);
-}
-
-function getTestQuestionCount(test) {
-  if (typeof test?.question_count === "number") return test.question_count;
-  return getPassages(test).reduce((total, p) => total + getQuestionCount(p), 0);
-}
-
-/**
- * Reading testning turini bitta joyda aniqlaydi.
- * Admin panelda test_format: full | passage_1 | passage_2 | passage_3.
- * Passage yo'q (hali to'ldirilmagan) testlar null qaytaradi va ro'yxatda ko'rinmaydi.
- */
-function getReadingMeta(test) {
+function getTestCategory(test) {
+  const format = test?.test_format;
   const passages = getPassages(test);
-  const count = Number(test?.passage_count ?? passages.length) || 0;
-  const format = test?.test_format || "full";
+  const count = test?.passage_count ?? passages.length;
 
-  if (count === 0) return null;
-
-  if (format === "full") {
-    return count === 3
-      ? { category: "full", label: "Full Test", path: `/reading/${test.id}/full` }
-      : null;
+  // Full Test faqat 3 ta passage bo‘lsa
+  if (format === "full" && Number(count) === 3) {
+    return "full";
   }
 
-  if (format.startsWith("passage_") && count >= 1) {
-    const number = Number(format.replace("passage_", ""));
-    if (![1, 2, 3].includes(number)) return null;
-    return {
-      category: `passage-${number}`,
-      label: `Passage ${number}`,
-      passageNumber: number,
-      path: `/reading/${test.id}/passage/${number}`,
-    };
+  // Alohida passage testini aniqlash
+  if (Number(count) === 1) {
+    const number =
+      passages[0]?.number ??
+      (format?.startsWith("passage_")
+        ? format.replace("passage_", "")
+        : null);
+
+    if ([1, 2, 3].includes(Number(number))) {
+      return `passage-${number}`;
+    }
   }
 
   return null;
+}
+
+function getQuestionCount(passage) {
+  if (typeof passage?.question_count === "number") {
+    return passage.question_count;
+  }
+
+  const groups = passage?.question_groups || passage?.groups || [];
+
+  return groups.reduce((total, group) => {
+    const questions = group.questions || [];
+    return total + questions.length;
+  }, 0);
+}
+
+function getTestQuestionCount(test) {
+  if (typeof test?.question_count === "number") {
+    return test.question_count;
+  }
+
+  return getPassages(test).reduce(
+    (total, passage) => total + getQuestionCount(passage),
+    0
+  );
+}
+
+function getDuration(test, mode) {
+  if (mode === "full") {
+    return test.duration_minutes || test.duration || 60;
+  }
+
+  const passageNumber = Number(mode.split("-")[1]);
+  const passage = getPassages(test).find(
+    (item) => Number(item.number) === passageNumber
+  );
+
+  return passage?.duration_minutes || 20;
 }
 
 export default function Dashboard() {
@@ -104,32 +122,32 @@ export default function Dashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   useEffect(() => {
-    let cancelled = false;
+      let cancelled = false;
 
-    api
-      .get("auth/me/")
-      .then((response) => {
-        if (!cancelled) {
-          setUser(response.data);
-          localStorage.setItem("user", JSON.stringify(response.data));
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          clearAuth();
-          navigate("/login", { replace: true });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setChecking(false);
-      });
+      api
+        .get("auth/me/")
+        .then((response) => {
+          if (!cancelled) {
+            setUser(response.data);
+            localStorage.setItem("user", JSON.stringify(response.data));
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            clearAuth();
+            navigate("/login", { replace: true });
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setChecking(false);
+        });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [navigate]);
+      return () => {
+        cancelled = true;
+      };
+    }, [navigate]);
 
-  useEffect(() => {
+    useEffect(() => {
     let cancelled = false;
 
     async function loadTests() {
@@ -137,17 +155,32 @@ export default function Dashboard() {
       setTestsError("");
 
       try {
-        const [readingResponse, listeningResponse, writingResponse] =
-          await Promise.all([
-            api.get("reading/tests/"),
-            api.get("listening/tests/"),
-            api.get("writing/tests/"),
-          ]);
+        const [
+          readingResponse,
+          listeningResponse,
+          writingResponse,
+        ] = await Promise.all([
+          api.get("reading/tests/"),
+          api.get("listening/tests/"),
+          api.get("writing/tests/"),
+        ]);
         if (cancelled) return;
 
-        setReadingTests(getList(readingResponse.data));
-        setListeningTests(getList(listeningResponse.data));
-        setWritingTests(getList(writingResponse.data));
+        const readingData = readingResponse.data;
+        const listeningData = listeningResponse.data;
+        const writingData = writingResponse.data;
+
+        const readingItems = getList(readingData);
+        const listeningItems = getList(listeningData);
+        const writingItems = getList(writingData);
+
+        setReadingTests(readingItems);
+        setListeningTests(listeningItems);
+        setWritingTests(writingItems);
+
+        console.log("Reading testlar:", readingItems);
+        console.log("Listening testlar:", listeningItems);
+        console.log("Writing testlar:", writingItems);
       } catch (error) {
         if (cancelled) return;
 
@@ -159,16 +192,21 @@ export default function Dashboard() {
 
         setReadingTests([]);
         setListeningTests([]);
-        setWritingTests([]);
+
         setTestsError(
-          `Testlarni yuklab bo‘lmadi. HTTP: ${error.response?.status || "Network error"}`
+          `Testlarni yuklab bo‘lmadi. HTTP: ${
+            error.response?.status || "Network error"
+          }`
         );
       } finally {
-        if (!cancelled) setLoadingTests(false);
+        if (!cancelled) {
+          setLoadingTests(false);
+        }
       }
     }
 
     loadTests();
+
     return () => {
       cancelled = true;
     };
@@ -200,72 +238,121 @@ export default function Dashboard() {
       : writingTests;
 
   const filteredTests = useMemo(() => {
-    const published = availableTests.filter((t) => t.is_published !== false);
+    return availableTests
+      .filter((test) => test.is_published !== false)
+      .filter((test) => {
+        if (activeCategory === "") {
+          return true;
+        }
 
-    // ───── WRITING ─────
-    if (activeType === "Writing") {
-      return published
-        .filter((t) => activeCategory === "" || t.test_type === activeCategory)
-        .map((t) => ({
-          ...t,
-          displayTitle: t.title,
-          questionCount: 1,
-          duration: t.duration_minutes || 20,
-          badge: WRITING_LABEL[t.test_type] || "Writing",
-          path: `/writing/${t.id}`,
-        }));
-    }
+        if (activeType === "Writing") {
+          return test.test_type === activeCategory;
+        }
 
-    // ───── LISTENING ─────
-    if (activeType === "Listening") {
-      return published.map((t) => ({
-        ...t,
-        displayTitle: t.title,
-        questionCount: t.question_count ?? 40,
-        duration: t.duration_minutes || t.duration || 30,
-        badge: "Full Test",
-        path: `/listening/${t.id}/full`,
-      }));
-    }
+        if (activeType === "Listening") {
+          return true;
+        }
 
-    // ───── READING ─────
-    return published
-      .map((t) => ({ test: t, meta: getReadingMeta(t) }))
-      .filter(({ meta }) => meta && (activeCategory === "" || meta.category === activeCategory))
-      .map(({ test, meta }) => {
-        const isFull = meta.category === "full";
-        const passage = meta.passageNumber
-          ? getPassages(test).find((p) => Number(p.number) === meta.passageNumber)
-          : null;
+        const testCategory = getTestCategory(test);
+        return testCategory === activeCategory;
+      })
+      .map((test) => {
+        // =========================
+        // WRITING
+        // =========================
+        if (activeType === "Writing") {
+          return {
+            ...test,
+            displayTitle: test.title,
+            questionCount: 1,
+            duration: test.duration_minutes || 20,
+          };
+        }
+
+        // =========================
+        // READING
+        // =========================
+        const testCategory = getTestCategory(test);
+
+        const passageNumber =
+          testCategory?.startsWith("passage-")
+            ? Number(testCategory.split("-")[1])
+            : null;
+
+        const selectedPassage =
+          activeCategory !== "" && passageNumber
+            ? getPassages(test).find(
+                (passage) => Number(passage.number) === passageNumber
+              )
+            : null;
 
         return {
           ...test,
-          displayTitle: isFull ? test.title : `${test.title} — ${meta.label}`,
-          questionCount: passage ? getQuestionCount(passage) : getTestQuestionCount(test),
-          duration: isFull
-            ? test.duration_minutes || 60
-            : passage?.duration_minutes || test.duration_minutes || 20,
-          badge: meta.label,
-          path: meta.path,
+          selectedPassage,
+          displayTitle: selectedPassage
+            ? `${test.title} — Passage ${passageNumber}`
+            : test.title,
+          questionCount: selectedPassage
+            ? getQuestionCount(selectedPassage)
+            : getTestQuestionCount(test),
+          duration:
+            activeCategory === ""
+              ? testCategory === "full"
+                ? 60
+                : getPassages(test)[0]?.duration_minutes || 20
+              : selectedPassage
+              ? selectedPassage.duration_minutes || 20
+              : testCategory === "full"
+              ? 60
+              : 20,
         };
-      });
+      })
   }, [availableTests, activeType, activeCategory]);
-
+  
   function handleStartTest(test) {
-    if (!test.path) {
-      console.error("Test yo‘nalishi aniqlanmadi:", test);
+    if (activeType === "Writing") {
+      navigate(`/writing/${test.id}`);
       return;
     }
-    navigate(test.path);
+
+    if (activeType === "Reading") {
+      const passageCount = Number(test.passage_count);
+      const passages = getPassages(test);
+
+      // Full Test
+      if (
+        test.test_format === "full" &&
+        passageCount === 3
+      ) {
+        navigate(`/reading/${test.id}/full`);
+        return;
+      }
+
+      // Alohida passage
+      if (passageCount === 1) {
+        const passageNumber = Number(passages[0]?.number);
+
+        if (![1, 2, 3].includes(passageNumber)) {
+          console.error("Passage raqami topilmadi:", test);
+          return;
+        }
+
+        navigate(`/reading/${test.id}/passage/${passageNumber}`);
+        return;
+      }
+
+      console.error("Test formati yoki passage_count noto‘g‘ri:", test);
+      return;
+    }
+
+    navigate(`/listening/${test.id}/full`);
   }
 
-  if (checking) return <p>Hisob tekshirilmoqda...</p>;
-  if (!user) return null;
+  if (checking) {
+    return <p>Hisob tekshirilmoqda...</p>;
+  }
 
-  const activeLabel =
-    activeCategory === ""
-      ? "All"
-      : categories.find((c) => c.value === activeCategory)?.label;
+  if (!user) return null;
 
   return (
     <div className={`dashboard ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}>
@@ -278,11 +365,15 @@ export default function Dashboard() {
           {sidebarOpen ? "‹" : "›"}
         </button>
 
+        {/* qolgan sidebar */}
         <h2 className="sidebar-logo">
           englishCenter<span>cds</span>
         </h2>
 
-        <button className="sidebar-item" onClick={() => navigate("/history")}>
+        <button
+          className="sidebar-item"
+          onClick={() => navigate("/history")}
+        >
           <span className="sidebar-item-icon">📚</span>
           <span className="sidebar-item-text">History</span>
         </button>
@@ -292,6 +383,7 @@ export default function Dashboard() {
             <div className="user-avatar">
               {user?.username?.charAt(0).toUpperCase() || "U"}
             </div>
+
             <div>
               <h4>{user?.username}</h4>
               <p>IELTS Student</p>
@@ -310,24 +402,32 @@ export default function Dashboard() {
             <h1>Dashboard</h1>
             <p>Start today!</p>
           </div>
+
           <div className="header-badge">IELTS Practice</div>
         </header>
 
         <div className="test-controls">
           <div className="type-tabs">
-            {[
-              ["Reading", "📖 Reading"],
-              ["Listening", "🎧 Listening"],
-              ["Writing", "✍️ Writing"],
-            ].map(([type, label]) => (
-              <button
-                key={type}
-                className={activeType === type ? "selected" : ""}
-                onClick={() => changeType(type)}
-              >
-                {label}
-              </button>
-            ))}
+            <button
+              className={activeType === "Reading" ? "selected" : ""}
+              onClick={() => changeType("Reading")}
+            >
+              📖 Reading
+            </button>
+
+            <button
+              className={activeType === "Listening" ? "selected" : ""}
+              onClick={() => changeType("Listening")}
+            >
+              🎧 Listening
+            </button>
+
+            <button
+              className={activeType === "Writing" ? "selected" : ""}
+              onClick={() => changeType("Writing")}
+            >
+              ✍️ Writing
+            </button>
           </div>
 
           <select
@@ -346,8 +446,14 @@ export default function Dashboard() {
         <div className="section-headingd">
           <div>
             <h2>
-              {activeType} — {activeLabel}
+              {activeType} —{" "}
+              {activeCategory === ""
+                ? "All"
+                : categories.find(
+                    (category) => category.value === activeCategory
+                  )?.label}
             </h2>
+
             <p>{filteredTests.length} ta test topildi</p>
           </div>
         </div>
@@ -360,22 +466,42 @@ export default function Dashboard() {
           <>
             <div className="test-grid">
               {filteredTests.map((test) => (
-                <article
-                  className="test-card"
-                  key={`${activeType}-${test.id}-${test.path}`}
-                >
+                <article className="test-card" key={test.id}>
                   <div className="test-card-top">
                     <div className="test-icon">
-                      {activeType === "Reading"
-                        ? "📖"
-                        : activeType === "Listening"
-                        ? "🎧"
-                        : "✍️"}
+                      <div className="test-icon">
+                        {activeType === "Reading"
+                          ? "📖"
+                          : activeType === "Listening"
+                          ? "🎧"
+                          : "✍️"}
+                      </div>
                     </div>
-                    <span className="level-badge">{test.badge}</span>
+
+                   <span className="level-badge">
+                      {activeType === "Writing"
+                        ? activeCategory === ""
+                          ? test.test_type === "map"
+                            ? "Map"
+                            : test.test_type === "graph"
+                            ? "Graph"
+                            : test.test_type === "process"
+                            ? "Process"
+                            : "Writing"
+                          : categories.find(
+                              (category) => category.value === activeCategory
+                            )?.label
+                        : activeCategory === ""
+                        ? getTestCategory(test) === "full"
+                          ? "Full Test"
+                          : getTestCategory(test)?.replace("passage-", "Passage ")
+                        : categories.find(
+                            (category) => category.value === activeCategory
+                          )?.label}
+                    </span>
                   </div>
 
-                  <h3>{test.displayTitle}</h3>
+                  <h3>{test.displayTitle || test.title}</h3>
 
                   <p className="test-description">
                     {test.description || `${activeType} practice test`}
@@ -386,7 +512,10 @@ export default function Dashboard() {
                     <span>◷ {test.duration} minutes</span>
                   </div>
 
-                  <button className="start-test-btn" onClick={() => handleStartTest(test)}>
+                  <button
+                    className="start-test-btn"
+                    onClick={() => handleStartTest(test)}
+                  >
                     Start Test →
                   </button>
                 </article>
@@ -403,4 +532,5 @@ export default function Dashboard() {
       </main>
     </div>
   );
+
 }
