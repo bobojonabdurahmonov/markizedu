@@ -49,6 +49,27 @@ function isInlineQuestion(question) {
   );
 }
 
+const PICK_TYPES = ["matching", "map_labeling"];
+
+const letterOf = (i) => String.fromCharCode(65 + i);
+
+function optionText(option) {
+  const s =
+    typeof option === "string"
+      ? option
+      : String(option?.label ?? option?.value ?? "");
+  return s.replace(/^[A-Za-z][.)]\s+/, "");
+}
+
+// Matching uchun variantlar; Map uchun variant berilmasa A–H
+function getGroupOptions(group) {
+  const withOpts = (group.questions || []).find(
+    (q) => Array.isArray(q.options) && q.options.length
+  );
+  if (withOpts) return withOpts.options.map(optionText);
+  return group.question_type === "map_labeling" ? Array(8).fill("") : [];
+}
+
 
 function formatTime(seconds) {
   const safe = Math.max(0, Number(seconds || 0));
@@ -790,224 +811,106 @@ export default function ListeningTestPage() {
   }
 
   function renderQuestion(question) {
-    const key =
-      getQuestionKey(question);
-
-    const type =
-      question.group?.question_type ||
-      "short_answer";
-
-    const value =
-      answers[key];
-
-    const options =
-      Array.isArray(question.options)
-        ? question.options
-        : [];
-
-
-    if (type === "multiple_choice") {
+    const key = getQuestionKey(question);
+    const type = question.group?.question_type || "short_answer";
+    const value = answers[key];
+  
+    // Multiple choice / Multiple answer: A, B, C … harflari bilan
+    if (type === "multiple_choice" || type === "multiple_answer") {
+      const multi = type === "multiple_answer";
+      const selected = multi && Array.isArray(value) ? value : [];
+      const options = (Array.isArray(question.options) ? question.options : []).map(optionText);
+  
       return (
         <div className="blt-answer-options">
-          {options.map((option, index) => {
-            const optionValue =
-              typeof option === "string"
-                ? option
-                : option?.value ??
-                  option?.label ??
-                  String(option);
-
-            const optionLabel =
-              typeof option === "string"
-                ? option
-                : option?.label ??
-                  option?.value ??
-                  String(option);
-
+          {options.map((text, index) => {
+            const letter = letterOf(index);
+            const checked = multi ? selected.includes(letter) : value === letter;
+  
             return (
               <label
-                className={`blt-option ${
-                  value === optionValue
-                    ? "selected"
-                    : ""
-                }`}
-                key={`${key}-${index}`}
+                className={`blt-option ${checked ? "selected" : ""}`}
+                key={`${key}-${letter}`}
               >
                 <input
-                  type="radio"
+                  type={multi ? "checkbox" : "radio"}
                   name={`question-${key}`}
-                  value={optionValue}
-                  checked={
-                    value === optionValue
-                  }
-                  onChange={() =>
-                    setQuestionAnswer(
-                      question.id,
-                      optionValue
-                    )
-                  }
-                />
-
-                <span className="blt-option-letter">
-                  {String.fromCharCode(
-                    65 + index
-                  )}
-                </span>
-
-                <span>
-                  {optionLabel}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      );
-    }
-
-
-    if (type === "multiple_answer") {
-      const selected =
-        Array.isArray(value)
-          ? value
-          : [];
-
-      return (
-        <div className="blt-answer-options">
-          {options.map((option, index) => {
-            const optionValue =
-              typeof option === "string"
-                ? option
-                : option?.value ??
-                  option?.label ??
-                  String(option);
-
-            const optionLabel =
-              typeof option === "string"
-                ? option
-                : option?.label ??
-                  option?.value ??
-                  String(option);
-
-            const checked =
-              selected.includes(
-                optionValue
-              );
-
-            return (
-              <label
-                className={`blt-option ${
-                  checked
-                    ? "selected"
-                    : ""
-                }`}
-                key={`${key}-${index}`}
-              >
-                <input
-                  type="checkbox"
                   checked={checked}
                   onChange={(event) =>
-                    handleMultipleAnswer(
-                      question.id,
-                      optionValue,
-                      event.target.checked
-                    )
+                    multi
+                      ? handleMultipleAnswer(question.id, letter, event.target.checked)
+                      : setQuestionAnswer(question.id, letter)
                   }
                 />
-
-                <span className="blt-option-check">
-                  {checked ? "✓" : ""}
-                </span>
-
-                <span>
-                  {optionLabel}
-                </span>
+                <span className="blt-option-letter">{letter}</span>
+                <span className="blt-option-text">{text}</span>
               </label>
             );
           })}
         </div>
       );
     }
-
-
-    if (type === "matching") {
-      if (options.length > 0) {
+  
+    // Matching / Map labeling: harf tugmalari
+    if (PICK_TYPES.includes(type)) {
+      const letters = getGroupOptions(question.group).map((_, i) => letterOf(i));
+  
+      if (letters.length) {
         return (
-          <select
-            className="blt-select"
-            value={value || ""}
-            onChange={(event) =>
-              setQuestionAnswer(
-                question.id,
-                event.target.value
-              )
-            }
-          >
-            <option value="">
-              Select an answer
-            </option>
-
-            {options.map(
-              (option, index) => {
-                const optionValue =
-                  typeof option === "string"
-                    ? option
-                    : option?.value ??
-                      option?.label ??
-                      String(option);
-
-                const optionLabel =
-                  typeof option === "string"
-                    ? option
-                    : option?.label ??
-                      option?.value ??
-                      String(option);
-
-                return (
-                  <option
-                    key={`${key}-${index}`}
-                    value={optionValue}
-                  >
-                    {optionLabel}
-                  </option>
-                );
-              }
-            )}
-          </select>
+          <div className="blt-letter-row">
+            {letters.map((letter) => (
+              <button
+                type="button"
+                key={letter}
+                className={`blt-letter-btn ${value === letter ? "selected" : ""}`}
+                onClick={() => setQuestionAnswer(question.id, value === letter ? "" : letter)}
+              >
+                {letter}
+              </button>
+            ))}
+          </div>
         );
       }
-
-      return (
-        <input
-          className="blt-text-input"
-          type="text"
-          value={value || ""}
-          onChange={(event) =>
-            setQuestionAnswer(
-              question.id,
-              event.target.value
-            )
-          }
-          placeholder="Your answer"
-          autoComplete="off"
-        />
-      );
     }
-
-
+  
     return (
       <input
         className="blt-text-input"
         type="text"
         value={value || ""}
-        onChange={(event) =>
-          setQuestionAnswer(
-            question.id,
-            event.target.value
-          )
-        }
+        onChange={(event) => setQuestionAnswer(question.id, event.target.value)}
         placeholder="Type your answer"
         autoComplete="off"
       />
+    );
+  }
+  
+  function renderGroupExtras(group) {
+    const isMatching = group.question_type === "matching";
+    const opts = isMatching ? getGroupOptions(group) : [];
+  
+    return (
+      <>
+        {group.image && (
+          <div className="blt-group-image">
+            <img src={group.image} alt={group.title || "Question image"} />
+          </div>
+        )}
+  
+        {isMatching && opts.some(Boolean) && (
+          <div className="blt-match-box">
+            <strong>Options</strong>
+            <div className="blt-match-list">
+              {opts.map((text, i) => (
+                <div className="blt-match-item" key={i}>
+                  <b>{letterOf(i)}</b>
+                  <span>{text}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </>
     );
   }
 
@@ -2055,7 +1958,8 @@ export default function ListeningTestPage() {
                       </div>
                     )}
 
-
+                    {renderGroupExtras(group)}
+                    
                     <div className="blt-questions">
 
                       {groupQuestions.map(
