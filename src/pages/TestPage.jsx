@@ -84,10 +84,8 @@ export default function TestPage() {
   const passages = test?.passages || [];
 
   const visiblePassages = isFull
-  ? passages.filter(
-      (p) => Number(p.number) === activePassageNumber
-    )
-  : passages;
+    ? passages.filter((p) => Number(p.number) === activePassageNumber)
+    : passages;
 
   const questions = useMemo(
     () =>
@@ -196,7 +194,7 @@ export default function TestPage() {
       return;
     }
 
-    const markedElement = event.target.closest?.(".marked-word");
+    const markedElement = event.target.closest?.(".rd-mark");
     if (markedElement) {
       setMarkMenu({
         x: event.clientX,
@@ -395,7 +393,7 @@ export default function TestPage() {
       if (mark.start < cursor || mark.end > text.length) return;
       parts.push(text.slice(cursor, mark.start));
       parts.push(
-        <mark key={mark.id} className="marked-word" data-mark-id={mark.id}>
+        <mark key={mark.id} className="rd-mark" data-mark-id={mark.id}>
           {text.slice(mark.start, mark.end)}
         </mark>
       );
@@ -408,13 +406,13 @@ export default function TestPage() {
   function renderPassage(passage) {
     return parsePassageContent(passage.content).map((b, i) =>
       b.type === "heading" ? (
-        <h4 className="passage-subheading" key={i}>
+        <h4 className="rd-subheading" key={i}>
           {b.text}
         </h4>
       ) : (
-        <p className="passage-para" key={i}>
-          {b.label && <span className="para-label">{b.label}</span>}
-          <span className="para-text" data-block={i}>
+        <p className="rd-para" key={i}>
+          {b.label && <span className="rd-para-label">{b.label}</span>}
+          <span className="rd-para-text" data-block={i}>
             {renderBlockText(passage.id, i, b.text)}
           </span>
         </p>
@@ -427,7 +425,7 @@ export default function TestPage() {
     return (
       <input
         id={`q-${question.id}`}
-        className={`sentence-inline-input ${extraClass}`}
+        className={`rd-sentence-input ${extraClass}`}
         type="text"
         value={answers[question.id] ?? ""}
         readOnly={reviewing}
@@ -468,7 +466,7 @@ export default function TestPage() {
   function renderSummary(group, summaryText) {
     const parts = summaryText.split(/\[(\d+)\]/);
     return (
-      <div className="summary-box">
+      <div className="rd-summary-box">
         {parts.map((part, i) => {
           if (i % 2 === 0) return <React.Fragment key={i}>{part}</React.Fragment>;
           const q = (group.questions || []).find((x) => Number(x.number) === Number(part));
@@ -487,17 +485,20 @@ export default function TestPage() {
   function renderRadioQuestion(question) {
     const current = answers[question.id] ?? "";
     return (
-      <div className="cdi-question" id={`qrow-${question.id}`} key={question.id}>
-        <div className="question-prompt">
-          <span className="question-number">{question.number}.</span>
+      <div className="rd-question" id={`qrow-${question.id}`} key={question.id}>
+        <div className="rd-question-prompt">
+          <span className="rd-qnum">{question.number}.</span>
           <span>{question.prompt}</span>
         </div>
-        <div className="radio-list">
+        <div className="rd-radio-list">
           {(question.options || []).map((option, i) => {
             const { key, text } = splitOption(option);
             const showKey = key !== text;
             return (
-              <label className={`radio-option ${current === key ? "checked" : ""}`} key={i}>
+              <label
+                className={`rd-radio-option ${current === key ? "rd-checked" : ""}`}
+                key={i}
+              >
                 <input
                   type="radio"
                   name={`q-${question.id}`}
@@ -519,9 +520,9 @@ export default function TestPage() {
   function renderSelectQuestion(question, labelText) {
     const options = (question.options || []).map(splitOption);
     return (
-      <div className="cdi-question" id={`qrow-${question.id}`} key={question.id}>
+      <div className="rd-question" id={`qrow-${question.id}`} key={question.id}>
         <label htmlFor={`q-${question.id}`}>
-          <span className="question-number">{question.number}.</span>
+          <span className="rd-qnum">{question.number}.</span>
           <span>{labelText ?? question.prompt}</span>
         </label>
         <select
@@ -543,9 +544,9 @@ export default function TestPage() {
 
   function renderTextQuestion(question) {
     return (
-      <div className="cdi-question" id={`qrow-${question.id}`} key={question.id}>
+      <div className="rd-question" id={`qrow-${question.id}`} key={question.id}>
         <label htmlFor={`q-${question.id}`}>
-          <span className="question-number">{question.number}.</span>
+          <span className="rd-qnum">{question.number}.</span>
           <span>{question.prompt}</span>
         </label>
         <input
@@ -578,7 +579,7 @@ export default function TestPage() {
         const headings = (qs[0]?.options || []).map(splitOption);
         body = (
           <>
-            <div className="heading-list">
+            <div className="rd-heading-list">
               <strong>List of Headings</strong>
               <ul>
                 {headings.map((h, i) => (
@@ -601,19 +602,15 @@ export default function TestPage() {
 
       case "sentence_completion":
         body = qs.map((q) => (
-          <div className="sentence-completion-row" id={`qrow-${q.id}`} key={q.id}>
-            <span className="sentence-question-number">{q.number}.</span>
-            <div className="sentence-question-text">{renderSentencePrompt(q)}</div>
+          <div className="rd-sentence-row" id={`qrow-${q.id}`} key={q.id}>
+            <span className="rd-sentence-num">{q.number}.</span>
+            <div className="rd-sentence-text">{renderSentencePrompt(q)}</div>
           </div>
         ));
         break;
 
       case "summary_completion":
-        body = summary ? (
-          renderSummary(group, summary)
-        ) : (
-          qs.map(renderTextQuestion)
-        );
+        body = summary ? renderSummary(group, summary) : qs.map(renderTextQuestion);
         break;
 
       default:
@@ -621,9 +618,9 @@ export default function TestPage() {
     }
 
     return (
-      <section className={`cdi-question-group type-${type}`} key={group.id}>
+      <section className={`rd-qgroup rd-type-${type}`} key={group.id}>
         <h3>{group.title || group.question_type}</h3>
-        {instructions && <p className="group-instructions">{instructions}</p>}
+        {instructions && <p className="rd-instructions">{instructions}</p>}
         {body}
       </section>
     );
@@ -636,34 +633,34 @@ export default function TestPage() {
 
   if (result && !reviewing) {
     return (
-      <main className="res-page">
-        <div className="res-card">
-          <div className="res-success-icon">✓</div>
+      <main className="rd-res-page">
+        <div className="rd-res-card">
+          <div className="rd-res-icon">✓</div>
 
-          <p className="res-eyebrow">IELTS READING</p>
+          <p className="rd-res-eyebrow">IELTS READING</p>
           <h1>Test yakunlandi!</h1>
-          <p className="res-subtitle">Ajoyib! Test natijangiz saqlandi.</p>
+          <p className="rd-res-subtitle">Ajoyib! Test natijangiz saqlandi.</p>
 
-          <div className="res-score">
+          <div className="rd-res-score">
             <span>{result.score}</span>
-            <span className="res-score-divider">/</span>
+            <span className="rd-res-divider">/</span>
             <span>{result.max_score}</span>
           </div>
 
-          <div className="res-progress-track">
+          <div className="rd-res-track">
             <div
-              className="res-progress-fill"
+              className="rd-res-fill"
               style={{
                 width: `${Math.max(0, Math.min(100, Number(result.percentage) || 0))}%`,
               }}
             />
           </div>
 
-          <div className="res-percentage">
+          <div className="rd-res-percentage">
             {result.percentage}% <span>natija</span>
           </div>
 
-          <div className="res-saved">
+          <div className="rd-res-note">
             {Number(result.score) >= 1 && Number(result.score) <= 6
               ? "Ko‘proq mashq qiling, marra sizniki!"
               : Number(result.score) >= 7 && Number(result.score) <= 10
@@ -673,19 +670,19 @@ export default function TestPage() {
                   : "Natija bazaga muvaffaqiyatli saqlandi"}
           </div>
 
-          <div className="res-actions">
-            <button className="res-review-button" onClick={() => setReviewing(true)}>
+          <div className="rd-res-actions">
+            <button className="rd-res-review-btn" onClick={() => setReviewing(true)}>
               <span>⌕</span>
               Review my answers
-              <span className="res-review-arrow">→</span>
+              <span className="rd-res-arrow">→</span>
             </button>
 
-            <button className="res-dashboard-button" onClick={() => navigate("/dashboard")}>
+            <button className="rd-res-dashboard-btn" onClick={() => navigate("/dashboard")}>
               ← Return to dashboard
             </button>
           </div>
 
-          <p className="res-footer-text">
+          <p className="rd-res-footer">
             Natijalaringizni ko‘rib chiqing va xatolaringizdan o‘rganing.
           </p>
         </div>
@@ -695,43 +692,45 @@ export default function TestPage() {
 
   /* ───────── main ───────── */
   return (
-    <main className={`cdi-app ${theme} ${reviewing ? "review-mode" : ""}`}>
+    <main className={`rd-app rd-${theme} ${reviewing ? "rd-review" : ""}`}>
       {!started && (
-        <div className="countdown-overlay">
+        <div className="rd-countdown-overlay">
           {countdown === 0 ? (
-            <div className="countdown-content">
-              <div className="countdown-label">READY?</div>
-              <div className="countdown-number">IELTS</div>
+            <div className="rd-countdown-content">
+              <div className="rd-countdown-label">READY?</div>
+              <div className="rd-countdown-number">IELTS</div>
               <p>Test boshlanadi va avtomatik ravishda to'liq ekran rejimiga o'tadi!</p>
-              <button type="button" className="start-test-button" onClick={handleStartTest}>
+              <button type="button" className="rd-start-btn" onClick={handleStartTest}>
                 Start Test →
               </button>
             </div>
           ) : (
-            <div className="countdown-content" key={countdown}>
-              <div className="countdown-label">GET READY</div>
-              <div className="countdown-number">{countdown <= 3 ? countdown : "GO!"}</div>
+            <div className="rd-countdown-content" key={countdown}>
+              <div className="rd-countdown-label">GET READY</div>
+              <div className="rd-countdown-number">{countdown <= 3 ? countdown : "GO!"}</div>
               <p>{countdown <= 3 ? "Your test is about to begin..." : "GOOD LUCK!"}</p>
             </div>
           )}
         </div>
       )}
 
-      <header className="cdi-header">
-        <div className="cdi-brand">
-          <span className="brand-mark">EC</span>
+      <header className="rd-header">
+        <div className="rd-brand">
+          <span className="rd-brand-mark">EC</span>
           <strong>EnglishCentercds</strong>
-          <span className="test-mode">{isFull ? "Full Reading" : `Passage ${passageNumber}`}</span>
+          <span className="rd-mode-badge">
+            {isFull ? "Full Reading" : `Passage ${passageNumber}`}
+          </span>
         </div>
 
-        <div className="cdi-header-right">
-          <div className={`cdi-clock ${remaining < 300 ? "urgent" : ""}`}>
-            <span className="clock-label">TIME REMAINING</span>
+        <div className="rd-header-right">
+          <div className={`rd-clock ${remaining < 300 ? "rd-urgent" : ""}`}>
+            <span className="rd-clock-label">TIME REMAINING</span>
             <strong>{formatTime(remaining)}</strong>
           </div>
 
           <button
-            className="settings-button"
+            className="rd-settings-btn"
             onClick={() => setSettingsOpen((prev) => !prev)}
             aria-label="Open settings"
           >
@@ -739,11 +738,11 @@ export default function TestPage() {
           </button>
 
           {settingsOpen && (
-            <div className="settings-menu">
+            <div className="rd-settings-menu">
               <h3>Display settings</h3>
 
               <label>Reading text size</label>
-              <div className="setting-options">
+              <div className="rd-setting-options">
                 {[
                   ["small", "A− Small"],
                   ["medium", "A Medium"],
@@ -751,7 +750,7 @@ export default function TestPage() {
                 ].map(([value, label]) => (
                   <button
                     key={value}
-                    className={fontSize === value ? "selected" : ""}
+                    className={fontSize === value ? "rd-selected" : ""}
                     onClick={() => setFontSize(value)}
                   >
                     {label}
@@ -760,16 +759,22 @@ export default function TestPage() {
               </div>
 
               <label>Appearance</label>
-              <div className="setting-options">
-                <button className={theme === "light" ? "selected" : ""} onClick={() => setTheme("light")}>
+              <div className="rd-setting-options">
+                <button
+                  className={theme === "light" ? "rd-selected" : ""}
+                  onClick={() => setTheme("light")}
+                >
                   ☀ Light
                 </button>
-                <button className={theme === "dark" ? "selected" : ""} onClick={() => setTheme("dark")}>
+                <button
+                  className={theme === "dark" ? "rd-selected" : ""}
+                  onClick={() => setTheme("dark")}
+                >
                   ☾ Dark
                 </button>
               </div>
 
-              <button className="settings-close" onClick={() => setSettingsOpen(false)}>
+              <button className="rd-settings-close" onClick={() => setSettingsOpen(false)}>
                 Close settings
               </button>
             </div>
@@ -777,51 +782,52 @@ export default function TestPage() {
         </div>
       </header>
 
-      {error && <div className="cdi-error">{error}</div>}
+      {error && <div className="rd-error">{error}</div>}
 
-      <div className="cdi-workspace">
-        <section className="reading-pane" style={{ width: `${split}%` }}>
+      <div className="rd-workspace">
+        <section className="rd-reading-pane" style={{ width: `${split}%` }}>
           {visiblePassages.map((passage) => (
-            <article className="reading-content" key={passage.id}>
-              
-            <div className="pane-heading">
-            
-              <div className="passage-heading-left">
-            
-                {isFull && (
-                  <div className="passage-tabs">
-                    {passages.map((p) => (
-                      <button
-                        key={p.id}
-                        className={
-                          activePassageNumber === Number(p.number)
-                            ? "passage-tab active"
-                            : "passage-tab"
-                        }
-                        onClick={() =>
-                          setActivePassageNumber(Number(p.number))
-                        }
-                      >
-                        Passage {p.number}
-                      </button>
-                    ))}
-                  </div>
-                )}
-            
-                <span>READING PASSAGE {passage.number}</span>
-            
-              </div>
-            
-              <span className="pane-count">Text</span>
-            
-            </div>
+            <article className="rd-reading-content" key={passage.id}>
+              <div className="rd-pane-heading">
+                <div className="rd-pane-left">
+                  {isFull && (
+                    <div className="rd-ptabs">
+                      {passages.map((p) => (
+                        <button
+                          key={p.id}
+                          className={
+                            activePassageNumber === Number(p.number)
+                              ? "rd-ptab rd-active"
+                              : "rd-ptab"
+                          }
+                          onClick={() => setActivePassageNumber(Number(p.number))}
+                        >
+                          Passage {p.number}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
+                  <span>READING PASSAGE {passage.number}</span>
+                </div>
+
+                <span className="rd-pane-count">Text</span>
+              </div>
+
+              <h2>{passage.title}</h2>
+
+              <div
+                className={`rd-reading-text rd-font-${fontSize}`}
+                onContextMenu={(event) => handlePassageContextMenu(event, passage)}
+              >
+                {renderPassage(passage)}
+              </div>
             </article>
           ))}
         </section>
 
         <div
-          className="pane-divider"
+          className="rd-divider"
           role="separator"
           aria-label="Resize reading and questions panels"
           aria-orientation="vertical"
@@ -849,67 +855,49 @@ export default function TestPage() {
           <span>⋮</span>
         </div>
 
-        <section className="questions-pane" style={{ width: `${100 - split}%` }}>
-          <div className="questions-content">
-            <div className="pane-heading">
+        <section className="rd-questions-pane" style={{ width: `${100 - split}%` }}>
+          <div className="rd-questions-content">
+            <div className="rd-pane-heading">
               <span>QUESTIONS</span>
-              <span className="pane-count">
+              <span className="rd-pane-count">
                 {answeredCount} / {questions.length} answered
               </span>
             </div>
 
             {visiblePassages.map((passage) => (
-              <div key={passage.id}>
-                {(passage.question_groups || []).map(renderGroup)}
-              </div>
+              <div key={passage.id}>{(passage.question_groups || []).map(renderGroup)}</div>
             ))}
           </div>
         </section>
       </div>
 
-      <footer className="cdi-footer">
-        <div className="question-navigation">
-          <span className="navigation-label">Questions</span>
+      <footer className="rd-footer">
+        <div className="rd-qnav">
+          <span className="rd-qnav-label">Questions</span>
 
-          
-          <div className="question-number-list">
-          
+          <div className="rd-qnav-list">
             {passages.map((passage) => {
-              const passageQuestions = questions.filter(
-                (q) => q.passage.id === passage.id
-              );
-          
+              const passageQuestions = questions.filter((q) => q.passage.id === passage.id);
               if (!passageQuestions.length) return null;
-          
+
               return (
-                <div className="question-nav-group" key={passage.id}>
-          
+                <div className="rd-qnav-group" key={passage.id}>
                   {isFull && (
-                    <span className="question-group-label">
-                      Passage {passage.number}
-                    </span>
+                    <span className="rd-qnav-group-label">Passage {passage.number}</span>
                   )}
-          
+
                   {passageQuestions.map((question, index) => {
-                    const answered =
-                      String(answers[question.id] ?? "").trim() !== "";
-          
+                    const answered = String(answers[question.id] ?? "").trim() !== "";
+
                     return (
                       <button
                         key={question.id}
-                        className={`question-nav-item ${
-                          answered ? "answered" : ""
-                        }`}
+                        className={`rd-qnav-item ${answered ? "rd-answered" : ""}`}
                         onClick={() => {
                           if (isFull) {
-                            setActivePassageNumber(
-                              Number(question.passage.number)
-                            );
+                            setActivePassageNumber(Number(question.passage.number));
                           }
-          
-                          setTimeout(() => {
-                            scrollToQuestion(question.id);
-                          }, 100);
+                          setTimeout(() => scrollToQuestion(question.id), 100);
                         }}
                         title={`Question ${question.number}`}
                       >
@@ -917,26 +905,23 @@ export default function TestPage() {
                       </button>
                     );
                   })}
-          
                 </div>
               );
             })}
-          
           </div>
-
         </div>
 
-        <div className="footer-actions">
-          <span className="footer-progress">
+        <div className="rd-footer-actions">
+          <span className="rd-footer-progress">
             {answeredCount}/{questions.length} completed
           </span>
 
           {reviewing ? (
-            <button className="submit-test-button" onClick={() => setReviewing(false)}>
+            <button className="rd-submit-btn" onClick={() => setReviewing(false)}>
               ← Back to results
             </button>
           ) : (
-            <button className="submit-test-button" onClick={submitTest} disabled={submitting}>
+            <button className="rd-submit-btn" onClick={submitTest} disabled={submitting}>
               {submitting ? "Submitting..." : "Submit Test"}
               <span> →</span>
             </button>
@@ -947,7 +932,7 @@ export default function TestPage() {
       {markMenu && (
         <>
           <div
-            className="mark-menu-dismiss"
+            className="rd-mark-dismiss"
             onClick={() => setMarkMenu(null)}
             onContextMenu={(event) => {
               event.preventDefault();
@@ -955,7 +940,7 @@ export default function TestPage() {
             }}
           />
           <div
-            className="mark-context-menu"
+            className="rd-mark-menu"
             style={{
               left: Math.min(markMenu.x, window.innerWidth - 160),
               top: Math.min(markMenu.y, window.innerHeight - 100),
@@ -971,18 +956,18 @@ export default function TestPage() {
       )}
 
       {showWarning && (
-        <div className="warning-overlay">
-          <div className={`warning-modal ${warningCount >= 2 ? "warning-danger" : ""}`}>
-            <div className="warning-icon">{warningCount >= 2 ? "⛔" : "⚠️"}</div>
+        <div className="rd-warning-overlay">
+          <div className={`rd-warning-modal ${warningCount >= 2 ? "rd-warning-danger" : ""}`}>
+            <div className="rd-warning-icon">{warningCount >= 2 ? "⛔" : "⚠️"}</div>
 
             <h2>{warningCount >= 2 ? "Test yakunlanmoqda!" : "Diqqat! Ogohlantirish"}</h2>
 
             <p>{warningMessage}</p>
 
-            <div className="warning-counter">Ogohlantirish: {warningCount}/2</div>
+            <div className="rd-warning-counter">Ogohlantirish: {warningCount}/2</div>
 
             {warningCount < 2 && (
-              <button className="warning-confirm" onClick={() => setShowWarning(false)}>
+              <button className="rd-warning-confirm" onClick={() => setShowWarning(false)}>
                 Tushundim, davom etish
               </button>
             )}
