@@ -1844,3 +1844,61 @@ body {
     font-size: 21px;
   }
 }
+
+
+/* =========================================================
+   INLINE INPUT (blank o'rnida)
+========================================================= */
+
+.blt-question-prompt.inline {
+  line-height: 2.2;
+}
+
+.blt-inline-input {
+  display: inline-block;
+  width: 150px;
+  max-width: 100%;
+  height: 32px;
+  margin: 0 6px;
+  padding: 0 10px;
+  vertical-align: middle;
+  border: 1px solid #cbd5e1;
+  border-bottom: 2px solid #2563eb;
+  border-radius: 7px;
+  outline: none;
+  background: #f8fafc;
+  color: #172033;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  transition: 0.15s ease;
+}
+
+.blt-inline-input::placeholder {
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.blt-inline-input:focus {
+  background: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.blt-page.dark .blt-inline-input {
+  background: #101927;
+  border-color: #33445c;
+  border-bottom-color: #3b82f6;
+  color: #e8edf5;
+}
+
+.blt-page.dark .blt-inline-input:focus {
+  background: #172438;
+}
+
+@media (max-width: 760px) {
+  .blt-inline-input {
+    width: 120px;
+    height: 30px;
+  }
+}
