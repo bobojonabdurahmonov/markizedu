@@ -32,6 +32,23 @@ const QUESTION_TYPE_LABELS = {
   short_answer: "Short Answer",
 };
 
+const INLINE_TYPES = [
+  "sentence_completion",
+  "note_completion",
+  "table_completion",
+  "summary_completion",
+  "form_completion",
+];
+
+const BLANK_REGEX = /_{2,}/;
+
+function isInlineQuestion(question) {
+  return (
+    INLINE_TYPES.includes(question?.group?.question_type) &&
+    BLANK_REGEX.test(String(question?.prompt || ""))
+  );
+}
+
 
 function formatTime(seconds) {
   const safe = Math.max(0, Number(seconds || 0));
@@ -736,6 +753,41 @@ export default function ListeningTestPage() {
   // =========================================================
   // QUESTION RENDER
   // =========================================================
+
+  function renderPrompt(question) {
+    const prompt = String(question.prompt || "");
+  
+    if (!isInlineQuestion(question)) {
+      return prompt;
+    }
+  
+    const key = getQuestionKey(question);
+    const match = prompt.match(BLANK_REGEX);
+  
+    const before = prompt.slice(0, match.index);
+    const after = prompt.slice(match.index + match[0].length);
+  
+    return (
+      <>
+        {before}
+  
+        <input
+          className="blt-inline-input"
+          type="text"
+          value={answers[key] || ""}
+          onChange={(event) =>
+            setQuestionAnswer(question.id, event.target.value)
+          }
+          placeholder={String(question.number)}
+          autoComplete="off"
+          spellCheck={false}
+          aria-label={`Answer for question ${question.number}`}
+        />
+  
+        {after}
+      </>
+    );
+  }
 
   function renderQuestion(question) {
     const key =
@@ -2022,20 +2074,19 @@ export default function ListeningTestPage() {
 
 
                             <div className="blt-question-body">
-
-                              <div className="blt-question-prompt">
-                                {
-                                  question.prompt
-                                }
+                              <div
+                                className={`blt-question-prompt ${
+                                  isInlineQuestion(question) ? "inline" : ""
+                                }`}
+                              >
+                                {renderPrompt(question)}
                               </div>
-
-
-                              <div className="blt-question-answer">
-                                {renderQuestion(
-                                  question
-                                )}
-                              </div>
-
+                            
+                              {!isInlineQuestion(question) && (
+                                <div className="blt-question-answer">
+                                  {renderQuestion(question)}
+                                </div>
+                              )}
                             </div>
 
                           </div>
