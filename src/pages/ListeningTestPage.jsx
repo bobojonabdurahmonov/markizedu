@@ -50,6 +50,26 @@ function isInlineQuestion(question) {
   );
 }
 
+function hasTable(group) {
+  return Boolean(group?.table && Array.isArray(group.table.rows) && group.table.rows.length);
+}
+
+// Javobsiz qatorlar. ">" bilan boshlangan qator ikkinchi darajali bo'ladi.
+function renderInfoLines(text) {
+  return String(text || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line, i) => {
+      const sub = line.startsWith(">");
+      return (
+        <div className={`blt-info-line ${sub ? "sub" : ""}`} key={i}>
+          {sub ? line.replace(/^>\s*/, "") : line}
+        </div>
+      );
+    });
+}
+
 const PICK_TYPES = ["matching", "map_labeling"];
 
 const letterOf = (i) => String.fromCharCode(65 + i);
@@ -1015,6 +1035,66 @@ export default function ListeningTestPage() {
       />
     );
   }
+
+    function renderBlank(question) {
+    if (!question) return "____";
+    const key = getQuestionKey(question);
+
+    return (
+      <span id={`question-${question.id}`}>
+        <input
+          className="blt-inline-input"
+          type="text"
+          value={answers[key] || ""}
+          onChange={(e) => setQuestionAnswer(question.id, e.target.value)}
+          placeholder={String(question.number)}
+          autoComplete="off"
+          spellCheck={false}
+          aria-label={`Answer for question ${question.number}`}
+        />
+      </span>
+    );
+  }
+
+  function renderTable(group) {
+    const { columns = [], rows = [] } = group.table;
+    let blank = 0;
+
+    const renderCell = (cell) => {
+      const parts = String(cell ?? "").split(BLANK_REGEX);
+      return parts.map((part, i) => (
+        <Fragment key={i}>
+          {part}
+          {i < parts.length - 1 && renderBlank(group.questions?.[blank++])}
+        </Fragment>
+      ));
+    };
+
+    return (
+      <div className="blt-table-wrap">
+        <table className="blt-table">
+          {columns.length > 0 && (
+            <thead>
+              <tr>
+                {columns.map((c, i) => (
+                  <th key={i}>{c}</th>
+                ))}
+              </tr>
+            </thead>
+          )}
+          <tbody>
+            {rows.map((row, ri) => (
+              <tr key={ri}>
+                {row.map((cell, ci) => (
+                  <td key={ci}>{renderCell(cell)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
   
   function renderGroupExtras(group) {
     const isMatching = group.question_type === "matching";
@@ -1025,6 +1105,7 @@ export default function ListeningTestPage() {
         {group.image && (
           <div className="blt-group-image">
             <img src={group.image} alt={group.title || "Question image"} />
+            {hasTable(group) && renderTable(group)}
           </div>
         )}
   
@@ -2059,12 +2140,14 @@ export default function ListeningTestPage() {
                     
                     <div className="blt-questions">
 
-                      {groupQuestions.map(
+                      {(hasTable(group) ? [] : groupQuestions).map(
                         (question) => (
                           <Fragment key={question.id}>
                           {question.subheading && (
                             <div className="blt-subheading">{question.subheading}</div>
                           )}
+                        
+                          {question.pre_text && renderInfoLines(question.pre_text)}
                             <div
                               id={`question-${question.id}`}
                               className="blt-question"
@@ -2095,6 +2178,7 @@ export default function ListeningTestPage() {
                               </div>
   
                             </div>
+                            {question.post_text && renderInfoLines(question.post_text)}
                           </Fragment>
                         )
                       )}
