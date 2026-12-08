@@ -122,6 +122,155 @@ function answersEqual(userAnswer, correctAnswer) {
   return JSON.stringify(user) === JSON.stringify(correct);
 }
 
+function formatAudioTime(s) {
+  if (!Number.isFinite(s)) return "00:00";
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
+
+/* ---------- 1) Test boshlanishidan oldingi cho'zinchoq player ---------- */
+function WideAudioPlayer({ src }) {
+  const ref = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [cur, setCur] = useState(0);
+  const [dur, setDur] = useState(0);
+  const [vol, setVol] = useState(1);
+
+  const toggle = () => {
+    const a = ref.current;
+    if (!a) return;
+    a.paused ? a.play() : a.pause();
+  };
+
+  const seek = (e) => {
+    const a = ref.current;
+    if (!a) return;
+    a.currentTime = Number(e.target.value);
+    setCur(a.currentTime);
+  };
+
+  const changeVolume = (e) => {
+    const v = Number(e.target.value);
+    setVol(v);
+    if (ref.current) ref.current.volume = v;
+  };
+
+  const percent = dur ? (cur / dur) * 100 : 0;
+
+  return (
+    <div className="blt-wp">
+      <audio
+        ref={ref}
+        src={src}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onLoadedMetadata={(e) => setDur(e.target.duration)}
+        onTimeUpdate={(e) => setCur(e.target.currentTime)}
+      />
+
+      <button type="button" className="blt-wp-play" onClick={toggle}>
+        {playing ? "❚❚" : "▶"}
+      </button>
+
+      <div className="blt-wp-main">
+        <div className="blt-wp-top">
+          <strong>Listening audio</strong>
+          <span>
+            {formatAudioTime(cur)} / {formatAudioTime(dur)}
+          </span>
+        </div>
+
+        <input
+          className="blt-wp-range"
+          type="range"
+          min="0"
+          max={dur || 0}
+          step="0.1"
+          value={cur}
+          onChange={seek}
+          style={{ "--p": `${percent}%` }}
+        />
+      </div>
+
+      <div className="blt-wp-volume">
+        <span>🔊</span>
+        <input
+          className="blt-wp-range small"
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={vol}
+          onChange={changeVolume}
+          style={{ "--p": `${vol * 100}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ---------- 2) Test ichidagi aylanuvchi disk player (audio line yo'q) ---------- */
+const SPEEDS = [0.75, 1, 1.25, 1.5];
+
+function DiscAudioPlayer({ src, audioRef }) {
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+
+  const toggle = () => {
+    const a = audioRef.current;
+    if (!a) return;
+    a.paused ? a.play() : a.pause();
+  };
+
+  const changeSpeed = (s) => {
+    setSpeed(s);
+    if (audioRef.current) audioRef.current.playbackRate = s;
+  };
+
+  return (
+    <div className="blt-disc-player">
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      />
+
+      <div className={`blt-disc ${playing ? "spinning" : ""}`}>
+        <div className="blt-disc-shine" />
+        <button
+          type="button"
+          className="blt-disc-btn"
+          onClick={toggle}
+          aria-label={playing ? "Pause" : "Play"}
+        >
+          {playing ? "❚❚" : "▶"}
+        </button>
+      </div>
+
+      <div className="blt-disc-title">Listening Audio</div>
+
+      <div className="blt-speed-row">
+        {SPEEDS.map((s) => (
+          <button
+            type="button"
+            key={s}
+            className={`blt-speed-btn ${speed === s ? "active" : ""}`}
+            onClick={() => changeSpeed(s)}
+          >
+            {s}x
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 
 export default function ListeningTestPage() {
   const { testId } = useParams();
@@ -1358,17 +1507,9 @@ export default function ListeningTestPage() {
 
                   </div>
 
-                  <audio
-                    controls
-                    preload="metadata"
-                    src={
-                      test.audio_url
-                    }
-                  >
-                    Brauzeringiz audio
-                    elementini qo‘llab-quvvatlamaydi.
-                  </audio>
-
+                  <div className="blt-audio-check">
+                    <WideAudioPlayer src={test.audio_url} />
+                  </div>
                 </div>
               ) : (
                 <div className="blt-no-audio">
@@ -1782,37 +1923,8 @@ export default function ListeningTestPage() {
           {/* AUDIO */}
 
           <div className="blt-sidebar-audio">
-
-            <div className="blt-audio-small-title">
-
-              <div className="blt-audio-small-icon">
-                ♪
-              </div>
-
-              <div>
-                <strong>
-                  Listening Audio
-                </strong>
-
-                <small>
-                  One audio for all sections
-                </small>
-              </div>
-
-            </div>
-
-
-            <audio
-              ref={audioRef}
-              controls
-              preload="metadata"
-              src={
-                test?.audio_url
-              }
-            />
-
+            <DiscAudioPlayer src={test?.audio_url} audioRef={audioRef} />
           </div>
-
         </aside>
 
 
