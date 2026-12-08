@@ -2190,3 +2190,49 @@ body {
 
 .blt-page.dark .blt-speed-btn { background: #172438; border-color: #33445c; color: #cbd5e1; }
 .blt-page.dark .blt-speed-btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+
+.blt-info-line {
+  position: relative;
+  margin: 8px 0;
+  padding-left: 22px;
+  line-height: 1.5;
+  user-select: none;
+}
+
+.blt-info-line::before {
+  content: "•";
+  position: absolute;
+  left: 6px;
+}
+
+.blt-info-line.sub {
+  padding-left: 44px;
+}
+
+.blt-info-line.sub::before {
+  content: "–";
+  left: 28px;
+}
+
+.blt-table-wrap {
+  overflow-x: auto;
+  margin: 12px 0;
+}
+
+.blt-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.blt-table th,
+.blt-table td {
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.blt-table th {
+  font-weight: 700;
+  background: rgba(128, 128, 128, 0.12);
+}
