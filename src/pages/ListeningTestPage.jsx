@@ -484,12 +484,6 @@ export default function ListeningTestPage() {
       }
     }
 
-
-    document.addEventListener(
-      "visibilitychange",
-      handleVisibilityChange
-    );
-
     document.addEventListener(
       "fullscreenchange",
       handleFullscreenChange
@@ -501,11 +495,6 @@ export default function ListeningTestPage() {
     );
 
     return () => {
-      document.removeEventListener(
-        "visibilitychange",
-        handleVisibilityChange
-      );
-
       document.removeEventListener(
         "fullscreenchange",
         handleFullscreenChange
