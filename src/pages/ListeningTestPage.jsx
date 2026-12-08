@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -1957,6 +1958,9 @@ export default function ListeningTestPage() {
 
                       </div>
                     )}
+                    {group.heading && (
+                      <div className="blt-group-heading">{group.heading}</div>
+                    )}
 
                     {renderGroupExtras(group)}
                     
@@ -1964,36 +1968,41 @@ export default function ListeningTestPage() {
 
                       {groupQuestions.map(
                         (question) => (
-                          <div
-                            id={`question-${question.id}`}
-                            className="blt-question"
-                            key={
-                              question.id
-                            }
-                          >
-
-                            <div className="blt-question-number">
-                              {question.number}
-                            </div>
-
-
-                            <div className="blt-question-body">
-                              <div
-                                className={`blt-question-prompt ${
-                                  isInlineQuestion(question) ? "inline" : ""
-                                }`}
-                              >
-                                {renderPrompt(question)}
+                          <Fragment key={question.id}>
+                          {question.subheading && (
+                            <div className="blt-subheading">{question.subheading}</div>
+                          )}
+                            <div
+                              id={`question-${question.id}`}
+                              className="blt-question"
+                              key={
+                                question.id
+                              }
+                            >
+  
+                              <div className="blt-question-number">
+                                {question.number}
                               </div>
-                            
-                              {!isInlineQuestion(question) && (
-                                <div className="blt-question-answer">
-                                  {renderQuestion(question)}
+  
+  
+                              <div className="blt-question-body">
+                                <div
+                                  className={`blt-question-prompt ${
+                                    isInlineQuestion(question) ? "inline" : ""
+                                  }`}
+                                >
+                                  {renderPrompt(question)}
                                 </div>
-                              )}
+                              
+                                {!isInlineQuestion(question) && (
+                                  <div className="blt-question-answer">
+                                    {renderQuestion(question)}
+                                  </div>
+                                )}
+                              </div>
+  
                             </div>
-
-                          </div>
+                          </Fragment>
                         )
                       )}
 
