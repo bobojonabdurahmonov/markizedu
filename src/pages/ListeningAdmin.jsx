@@ -76,6 +76,14 @@ const DEFAULT_INSTRUCTIONS = {
 
 const CHOICE_TYPES = ["multiple_choice", "multiple_answer", "matching", "map_labeling"];
 
+const INLINE_TYPES = [
+  "sentence_completion",
+  "note_completion",
+  "table_completion",
+  "summary_completion",
+  "form_completion",
+];
+
 const TYPE_ALIASES = {
   mcq: "multiple_choice",
   ma: "multiple_answer",
@@ -186,17 +194,33 @@ function toPayloadAnswer(type, a) {
 function buildGroupsPayload(groups) {
   return groups.map((g, gi) => ({
     title: g.title || "",
-    instructions: (g.instructions || "").trim() || DEFAULT_INSTRUCTIONS[g.question_type] || "Answer the questions.",
+    heading: (g.heading || "").trim() || null,
+
+    instructions:
+      (g.instructions || "").trim() ||
+      DEFAULT_INSTRUCTIONS[g.question_type] ||
+      "Answer the questions.",
+
     question_type: g.question_type,
     order: gi + 1,
     image: g.image || null,
-    questions: g.questions.map((q) => ({
+
+    questions: (g.questions || []).map((q) => ({
       number: q.number,
       prompt: q.prompt || "",
+      subheading: (q.subheading || "").trim() || null,
+
       options: CHOICE_TYPES.includes(g.question_type)
-        ? (q.options || []).map((o) => String(o).trim()).filter(Boolean)
+        ? (q.options || [])
+            .map((o) => String(o).trim())
+            .filter(Boolean)
         : [],
-      correct_answer: toPayloadAnswer(g.question_type, q.correct_answer),
+
+      correct_answer: toPayloadAnswer(
+        g.question_type,
+        q.correct_answer
+      ),
+
       explanation: q.explanation || "",
       points: Number(q.points) || 1,
     })),
@@ -221,7 +245,7 @@ function jsonToGroup(raw, gi) {
   return {
     id: null,
     title: String(raw.title || ""),
-    instructions: String(raw.instructions || DEFAULT_INSTRUCTIONS[type]),
+    heading: raw.heading ? String(raw.heading) : "",
     question_type: type,
     order: gi + 1,
     image: null,
@@ -234,6 +258,7 @@ function jsonToGroup(raw, gi) {
         id: null,
         number: 1,
         prompt: String(q.prompt ?? q.question ?? q.text ?? ""),
+        subheading: q.subheading ? String(q.subheading) : "",
         options: CHOICE_TYPES.includes(type) ? opts : [],
         correct_answer:
           type === "multiple_answer"
@@ -246,6 +271,14 @@ function jsonToGroup(raw, gi) {
       };
     }),
   };
+}
+
+function emptyQuestion(number = 1) {
+  return { id: null, number, prompt: "", subheading: "", options: [], correct_answer: "", explanation: "", points: 1 };
+}
+
+function emptyGroup(order = 1) {
+  return { id: null, title: "", heading: "", instructions: "", question_type: "multiple_choice", order, questions: [emptyQuestion(1)] };
 }
 
 function jsonToSections(data, fallbackNumber) {
@@ -331,6 +364,7 @@ function normalizeQuestion(question) {
     id: question.id ?? null,
     number: Number(question.number || 1),
     prompt: question.prompt || "",
+    subheading: question.subheading || "",
     options: Array.isArray(question.options)
       ? question.options
       : [],
@@ -348,6 +382,7 @@ function normalizeGroup(group) {
   return {
     id: group.id ?? null,
     title: group.title || "",
+    heading: group.heading || "",
     instructions: group.instructions || "",
     question_type: group.question_type || "multiple_choice",
     order: Number(group.order || 1),
@@ -2569,6 +2604,17 @@ export default function ListeningAdmin() {
 
                       </div>
 
+                      <div className="lap-group-instructions">
+                        <div className="lap-field">
+                          <label>Sarlavha (ixtiyoriy, test sahifasida bold chiqadi)</label>
+                          <input
+                            value={group.heading || ""}
+                            onChange={(e) => updateGroup(groupIndex, "heading", e.target.value)}
+                            placeholder="Harbour Service"
+                          />
+                        </div>
+                      </div>
+
                       <div className="lap-group-image">
                         <label>Rasm (ixtiyoriy — Map / Plan uchun)</label>
                       
@@ -2694,6 +2740,19 @@ export default function ListeningAdmin() {
                                 </button>
 
                               </div>
+
+                              {INLINE_TYPES.includes(group.question_type) && (
+                                  <div className="lap-field full">
+                                    <label>Bo'lim nomi (ixtiyoriy: Personal info, Production, Contact details...)</label>
+                                    <input
+                                      value={question.subheading || ""}
+                                      onChange={(e) =>
+                                        updateQuestion(groupIndex, questionIndex, "subheading", e.target.value)
+                                      }
+                                      placeholder="Faqat yangi bo'lim boshlanadigan savolga yozing"
+                                    />
+                                  </div>
+                                )}
 
 
                               <div className="lap-question-body">
