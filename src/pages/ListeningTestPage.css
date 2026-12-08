@@ -2005,3 +2005,19 @@ body {
 
 .blt-page.dark .blt-letter-btn { background: #101927; border-color: #33445c; color: #e8edf5; }
 .blt-page.dark .blt-letter-btn.selected { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
+
+.blt-group-heading {
+  font-weight: 800;
+  font-size: 1.15rem;
+  margin: 14px 0 10px;
+  user-select: none;
+}
+
+.blt-subheading {
+  font-weight: 700;
+  font-size: 1rem;
+  margin: 18px 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+  user-select: none;
+}
