@@ -248,7 +248,7 @@ function jsonToGroup(raw, gi) {
     heading: raw.heading ? String(raw.heading) : "",
     question_type: type,
     order: gi + 1,
-    image: null,
+    image: raw.image || null,
     questions: list.map((q) => {
       const own = Array.isArray(q.options) ? q.options.map(stripLetter) : null;
       const opts = own || (groupOptions ? [...groupOptions] : []);
@@ -271,14 +271,6 @@ function jsonToGroup(raw, gi) {
       };
     }),
   };
-}
-
-function emptyQuestion(number = 1) {
-  return { id: null, number, prompt: "", subheading: "", options: [], correct_answer: "", explanation: "", points: 1 };
-}
-
-function emptyGroup(order = 1) {
-  return { id: null, title: "", heading: "", instructions: "", question_type: "multiple_choice", order, questions: [emptyQuestion(1)] };
 }
 
 function jsonToSections(data, fallbackNumber) {
@@ -329,6 +321,7 @@ function emptyQuestion(number = 1) {
     id: null,
     number,
     prompt: "",
+    subheading: "",
     options: [],
     correct_answer: "",
     explanation: "",
@@ -340,9 +333,11 @@ function emptyGroup(order = 1) {
   return {
     id: null,
     title: "",
+    heading: "",
     instructions: "",
     question_type: "multiple_choice",
     order,
+    image: null,
     questions: [emptyQuestion(1)],
   };
 }
