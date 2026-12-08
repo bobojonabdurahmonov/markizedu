@@ -1221,6 +1221,17 @@ export default function WritingTestPage() {
               setAnswer(event.target.value);
               setSubmitError("");
             }}
+            onPaste={(event) => {
+              event.preventDefault();
+              setSubmitError("Paste qilish taqiqlangan! Iltimos vijdonan qiling!");
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              setSubmitError("Tashqaridan matn olib kirish taqiqlangan!");
+            }}
+            onContextMenu={(event) => {
+              event.preventDefault();
+            }}
             placeholder="Write your answer here..."
             disabled={submitting}
             spellCheck={false}
