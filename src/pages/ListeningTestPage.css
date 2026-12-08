@@ -2022,3 +2022,171 @@ body {
   border-bottom: 1px solid rgba(128, 128, 128, 0.3);
   user-select: none;
 }
+
+/* ===== Cho'zinchoq player (start sahifa) ===== */
+.blt-audio-check { padding: 0; border: 0; background: transparent; }
+
+.blt-wp {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #eff6ff, #f8fafc);
+  border: 1px solid #cfe0ff;
+  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.1);
+}
+
+.blt-page.dark .blt-wp {
+  background: linear-gradient(135deg, #17345a, #101a29);
+  border-color: #28548c;
+  box-shadow: none;
+}
+
+.blt-wp-play {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border: 0;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
+  transition: 0.15s ease;
+}
+.blt-wp-play:hover { background: #1d4ed8; transform: scale(1.06); }
+
+.blt-wp-main { flex: 1; min-width: 0; }
+
+.blt-wp-top {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.blt-wp-top span {
+  color: #64748b;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.blt-wp-volume { display: flex; align-items: center; gap: 8px; width: 120px; }
+
+.blt-wp-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+  background: linear-gradient(to right, #2563eb var(--p, 0%), #d5deea var(--p, 0%));
+}
+.blt-page.dark .blt-wp-range {
+  background: linear-gradient(to right, #3b82f6 var(--p, 0%), #33445c var(--p, 0%));
+}
+.blt-wp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #2563eb;
+}
+.blt-wp-range::-moz-range-thumb {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #2563eb;
+}
+
+@media (max-width: 760px) {
+  .blt-wp { border-radius: 22px; flex-wrap: wrap; padding: 14px; }
+  .blt-wp-volume { width: 100%; }
+}
+
+/* ===== Aylanuvchi disk player (test ichida) ===== */
+.blt-disc-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.blt-disc {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, #2563eb 0 22%, #0f172a 23% 100%),
+    repeating-radial-gradient(circle at center, #1e293b 0 2px, #0f172a 2px 5px);
+  background-blend-mode: normal;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.35), inset 0 0 0 4px #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: blt-disc-spin 3s linear infinite;
+  animation-play-state: paused;
+}
+.blt-disc.spinning { animation-play-state: running; }
+
+.blt-disc::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle at center, transparent 0 3px, rgba(255,255,255,0.05) 3px 4px);
+  pointer-events: none;
+}
+
+.blt-disc-shine {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 20%, rgba(255,255,255,0.18) 25%, transparent 30% 70%, rgba(255,255,255,0.18) 75%, transparent 80%);
+  pointer-events: none;
+}
+
+@keyframes blt-disc-spin { to { transform: rotate(360deg); } }
+
+.blt-disc-btn {
+  position: relative;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #2563eb;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+/* tugma disk bilan birga aylanib ketmasligi uchun teskari aylantiramiz */
+.blt-disc .blt-disc-btn { animation: blt-disc-spin 3s linear infinite reverse; animation-play-state: paused; }
+.blt-disc.spinning .blt-disc-btn { animation-play-state: running; }
+
+.blt-disc-title { font-size: 12px; font-weight: 800; }
+
+.blt-speed-row { display: flex; gap: 6px; }
+
+.blt-speed-btn {
+  min-width: 42px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+.blt-speed-btn:hover { border-color: #93c5fd; }
+.blt-speed-btn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+
+.blt-page.dark .blt-speed-btn { background: #172438; border-color: #33445c; color: #cbd5e1; }
+.blt-page.dark .blt-speed-btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
