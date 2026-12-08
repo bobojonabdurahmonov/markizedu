@@ -450,14 +450,6 @@ export default function ListeningTestPage() {
       return undefined;
     }
 
-    function handleVisibilityChange() {
-      if (document.hidden) {
-        showWarning(
-          "Siz test sahifasidan chiqdingiz."
-        );
-      }
-    }
-
 
     function handleFullscreenChange() {
       if (
