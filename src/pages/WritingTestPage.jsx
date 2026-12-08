@@ -105,6 +105,7 @@ export default function WritingTestPage() {
   const outsideSinceRef = useRef(null);
 
   const exitNumberRef = useRef(0);
+  const autoSubmitAttemptedRef = useRef(false);
 
 
   // =====================================================
@@ -244,6 +245,7 @@ export default function WritingTestPage() {
         ) * 60;
 
       setSecondsLeft(durationSeconds);
+      autoSubmitAttemptedRef.current = false;
 
       // Fullscreen
       await enterFullscreen();
@@ -344,7 +346,7 @@ export default function WritingTestPage() {
     }
 
     // Minimal 140 ta so'z talabi
-    if (wordCount < 140) {
+    if (!autoSubmit && wordCount < 140) {
       setSubmitError(
         `Javobingiz ${wordCount} ta so'zdan iborat. AI tekshiruvi uchun kamida 140 ta so'z yozing!`
       );
@@ -487,15 +489,13 @@ export default function WritingTestPage() {
       attemptId &&
       secondsLeft === 0 &&
       !submittedRef.current &&
-      !submitting
+      !submitting &&
+      !autoSubmitAttemptedRef.current
     ) {
+      autoSubmitAttemptedRef.current = true;
       submitWriting(true);
     }
-  }, [
-    secondsLeft,
-    attemptId,
-    submitting,
-  ]);
+  }, [secondsLeft, attemptId, submitting]);
 
 
   // =====================================================
@@ -1233,7 +1233,7 @@ export default function WritingTestPage() {
               event.preventDefault();
             }}
             placeholder="Write your answer here..."
-            disabled={submitting}
+            disabled={submitting || secondsLeft <= 0}
             spellCheck={false}
             style={{
               fontSize: `${fontSize}px`,
