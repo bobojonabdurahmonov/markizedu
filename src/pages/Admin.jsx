@@ -15,6 +15,13 @@ export default function Admin() {
     e.preventDefault();
   
     setError("");
+  
+    // Parolni tekshirish
+    if (password !== "12345") {
+      setError("Login yoki parol noto‘g‘ri.");
+      return;
+    }
+  
     setLoading(true);
   
     try {
@@ -50,7 +57,6 @@ export default function Admin() {
       setLoading(false);
     }
   }
-
   return (
     <main className="admin-login-page">
       <form className="admin-login-card" onSubmit={handleLogin}>
