@@ -228,6 +228,8 @@ function buildGroupsPayload(groups) {
       number: q.number,
       prompt: q.prompt || "",
       subheading: (q.subheading || "").trim() || null,
+      pre_text: (q.pre_text || "").trim() || null,    // ← qo'shing
+      post_text: (q.post_text || "").trim() || null,
 
       options: CHOICE_TYPES.includes(g.question_type)
         ? (q.options || [])
@@ -278,7 +280,7 @@ function jsonToGroup(raw, gi) {
       return {
         id: null,
         number: 1,
-        prompt: q.prompt || (g.table_text ? `Table blank ${q.number}` : ""),
+        prompt: q.prompt || (raw.table ? `Table blank ${q.number ?? ""}`.trim() : ""),
         subheading: q.subheading ? String(q.subheading) : "",
         pre_text: (q.pre_text || "").trim() || null,
         post_text: (q.post_text || "").trim() || null,
