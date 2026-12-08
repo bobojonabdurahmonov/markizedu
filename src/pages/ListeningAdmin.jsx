@@ -165,6 +165,24 @@ const SAMPLE_JSON = JSON.stringify(
 
 const stripLetter = (o) => String(o ?? "").replace(/^[A-Za-z][.)]\s+/, "").trim();
 
+// Jadval: matn <-> obyekt
+function tableToText(t) {
+  if (!t || !Array.isArray(t.rows)) return "";
+  return [t.columns || [], ...t.rows].map((r) => r.join(" | ")).join("\n");
+}
+
+function textToTable(text) {
+  const lines = String(text || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return null;
+  const rows = lines.map((l) => l.split("|").map((c) => c.trim()));
+  return { columns: rows[0], rows: rows.slice(1) };
+}
+
+function countBlanks(t) {
+  if (!t) return 0;
+  return (t.rows.flat().join(" ").match(/_{2,}/g) || []).length;
+}
+
 // Savol raqamlari 1..40 bo'yicha uzluksiz
 function renumber(list) {
   let n = 1;
@@ -204,6 +222,7 @@ function buildGroupsPayload(groups) {
     question_type: g.question_type,
     order: gi + 1,
     image: g.image || null,
+    table: textToTable(g.table_text),
 
     questions: (g.questions || []).map((q) => ({
       number: q.number,
@@ -246,9 +265,11 @@ function jsonToGroup(raw, gi) {
     id: null,
     title: String(raw.title || ""),
     heading: raw.heading ? String(raw.heading) : "",
+    instructions: String(raw.instructions || DEFAULT_INSTRUCTIONS[type] || ""),
     question_type: type,
     order: gi + 1,
     image: raw.image || null,
+    table_text: raw.table ? tableToText(raw.table) : "",
     questions: list.map((q) => {
       const own = Array.isArray(q.options) ? q.options.map(stripLetter) : null;
       const opts = own || (groupOptions ? [...groupOptions] : []);
@@ -257,8 +278,10 @@ function jsonToGroup(raw, gi) {
       return {
         id: null,
         number: 1,
-        prompt: String(q.prompt ?? q.question ?? q.text ?? ""),
+        prompt: q.prompt || (g.table_text ? `Table blank ${q.number}` : ""),
         subheading: q.subheading ? String(q.subheading) : "",
+        pre_text: (q.pre_text || "").trim() || null,
+        post_text: (q.post_text || "").trim() || null,
         options: CHOICE_TYPES.includes(type) ? opts : [],
         correct_answer:
           type === "multiple_answer"
@@ -326,6 +349,8 @@ function emptyQuestion(number = 1) {
     correct_answer: "",
     explanation: "",
     points: 1,
+    pre_text: "",
+    post_text: "",
   };
 }
 
@@ -338,6 +363,7 @@ function emptyGroup(order = 1) {
     question_type: "multiple_choice",
     order,
     image: null,
+    table_text: "",
     questions: [emptyQuestion(1)],
   };
 }
@@ -360,6 +386,8 @@ function normalizeQuestion(question) {
     number: Number(question.number || 1),
     prompt: question.prompt || "",
     subheading: question.subheading || "",
+    pre_text: question.pre_text || "",
+    post_text: question.post_text || "",
     options: Array.isArray(question.options)
       ? question.options
       : [],
@@ -382,6 +410,7 @@ function normalizeGroup(group) {
     question_type: group.question_type || "multiple_choice",
     order: Number(group.order || 1),
     image: group.image || null,
+    table_text: tableToText(group.table),
     questions: (group.questions || []).map(normalizeQuestion),
   };
 }
@@ -1277,6 +1306,24 @@ export default function ListeningAdmin() {
       })
     );
   }
+
+  function syncTableQuestions(groupIndex) {
+    setSections((prev) =>
+      prev.map((section) => {
+        if (section.number !== activeSection) return section;
+        return {
+          ...section,
+          question_groups: section.question_groups.map((g, gi) => {
+            if (gi !== groupIndex) return g;
+            const need = countBlanks(textToTable(g.table_text));
+            const qs = g.questions.slice(0, need);
+            while (qs.length < need) qs.push(emptyQuestion(qs.length + 1));
+            return { ...g, questions: qs };
+          }),
+        };
+      })
+    );
+  }
   
   async function uploadGroupImage(groupIndex, file) {
       if (!file) return;
@@ -1478,6 +1525,19 @@ export default function ListeningAdmin() {
   
       // Barcha savollarni 1–40 tartibida raqamlash
       const sectionsToSave = renumber(mergedSections);
+
+      for (const s of sectionsToSave) {  
+          for (const g of s.question_groups || []) {
+            if (g.table_text) {
+              const need = countBlanks(textToTable(g.table_text));
+              if (need !== g.questions.length) {
+                throw new Error(
+                  `Section ${s.number}, "${g.title || "jadval"}": jadvalda ${need} ta bo'sh joy bor, savollar esa ${g.questions.length} ta. "Savollarni moslash" tugmasini bosing.`
+                );
+              }
+            }
+          }
+        }
   
       // =========================================
       // 5. SECTIONLARNI SAQLASH
@@ -2610,6 +2670,27 @@ export default function ListeningAdmin() {
                         </div>
                       </div>
 
+                      {group.question_type === "table_completion" && (
+                        <div className="lap-group-instructions">
+                          <div className="lap-field">
+                            <label>Jadval (ixtiyoriy). Har qator = jadval qatori, katakchalar | bilan ajratiladi. Birinchi qator = sarlavha. Bo'sh joy: ____</label>
+                            <textarea
+                              rows="6"
+                              spellCheck={false}
+                              value={group.table_text || ""}
+                              onChange={(e) => updateGroup(groupIndex, "table_text", e.target.value)}
+                              placeholder={"Name | Price | Notes\nTour A | £____ | Includes ____\nTour B | £20 | ____"}
+                            />
+                            <small>
+                              Bo'sh joylar: <b>{countBlanks(textToTable(group.table_text))}</b> ta, savollar: <b>{group.questions.length}</b> ta
+                            </small>
+                            <button type="button" className="lap-small-add" onClick={() => syncTableQuestions(groupIndex)}>
+                              Savollarni moslash
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
                       <div className="lap-group-image">
                         <label>Rasm (ixtiyoriy — Map / Plan uchun)</label>
                       
@@ -2735,19 +2816,38 @@ export default function ListeningAdmin() {
                                 </button>
 
                               </div>
-
                               {INLINE_TYPES.includes(group.question_type) && (
+                                <>
                                   <div className="lap-field full">
-                                    <label>Bo'lim nomi (ixtiyoriy: Personal info, Production, Contact details...)</label>
+                                    <label>Bo'lim nomi (ixtiyoriy: Room Setup, Client Details...)</label>
                                     <input
                                       value={question.subheading || ""}
-                                      onChange={(e) =>
-                                        updateQuestion(groupIndex, questionIndex, "subheading", e.target.value)
-                                      }
+                                      onChange={(e) => updateQuestion(groupIndex, questionIndex, "subheading", e.target.value)}
                                       placeholder="Faqat yangi bo'lim boshlanadigan savolga yozing"
                                     />
                                   </div>
-                                )}
+                              
+                                  <div className="lap-field full">
+                                    <label>Savoldan OLDIN javobsiz qatorlar (ixtiyoriy, har biri yangi qatorda; ikkinchi daraja uchun &gt; bilan boshlang)</label>
+                                    <textarea
+                                      rows="2"
+                                      value={question.pre_text || ""}
+                                      onChange={(e) => updateQuestion(groupIndex, questionIndex, "pre_text", e.target.value)}
+                                      placeholder="Expected Number of Guests: 35"
+                                    />
+                                  </div>
+                              
+                                  <div className="lap-field full">
+                                    <label>Savoldan KEYIN javobsiz qatorlar (ixtiyoriy)</label>
+                                    <textarea
+                                      rows="2"
+                                      value={question.post_text || ""}
+                                      onChange={(e) => updateQuestion(groupIndex, questionIndex, "post_text", e.target.value)}
+                                      placeholder={"Type of Meal: Cold Buffet\nSelected Buffet Package: £20 per head"}
+                                    />
+                                  </div>
+                                </>
+                              )}
 
 
                               <div className="lap-question-body">
