@@ -509,6 +509,7 @@ export default function WritingTestPage() {
           `Vaqt tugadi! Javobingiz ${wordCount} ta so'z. Kamida 140 ta so'z talab qilinganligi sababli AI tekshiruvi amalga oshirilmadi.`
         );
       }
+    }
   }, [secondsLeft, attemptId, submitting]);
 
 
