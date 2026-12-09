@@ -53,7 +53,6 @@ export default function WritingTestPage() {
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [aiChecking, setAiChecking] = useState(false);
 
   const [error, setError] = useState("");
   const [submitError, setSubmitError] = useState("");
@@ -393,7 +392,6 @@ export default function WritingTestPage() {
 
     isSubmittingRef.current = true;
     submittedRef.current = true;
-    setAiChecking(true);
 
     setSubmitting(true);
     setSubmitError("");
@@ -415,7 +413,6 @@ export default function WritingTestPage() {
       }
 
       await exitFullscreen();
-      setAiChecking(false);
 
       setSubmittedResult({
         ...response.data,
@@ -433,7 +430,6 @@ export default function WritingTestPage() {
       );
 
       isSubmittingRef.current = false;
-      setAiChecking(false);
       submittedRef.current = false;
 
       setSubmitting(false);
@@ -492,6 +488,7 @@ export default function WritingTestPage() {
   // TIMER AUTO SUBMIT
   // =====================================================
 
+  
   useEffect(() => {
     if (
       attemptId &&
@@ -501,16 +498,10 @@ export default function WritingTestPage() {
       !autoSubmitAttemptedRef.current
     ) {
       autoSubmitAttemptedRef.current = true;
-    
-      if (wordCount >= 140) {
-        submitWriting(true);
-      } else {
-        setError(
-          `Vaqt tugadi! Javobingiz ${wordCount} ta so'z. Kamida 140 ta so'z talab qilinganligi sababli AI tekshiruvi amalga oshirilmadi.`
-        );
-      }
+      submitWriting(true);
     }
   }, [secondsLeft, attemptId, submitting]);
+
 
 
   // =====================================================
@@ -954,61 +945,6 @@ export default function WritingTestPage() {
 
   return (
     <div className="writing-test-page">
-      {aiChecking && (
-        <div className="ai-checking-overlay">
-          <div className="ai-checking-card">
-
-            <div className="ai-animation">
-              <div className="ai-orbit ai-orbit-1"></div>
-              <div className="ai-orbit ai-orbit-2"></div>
-
-              <div className="ai-core">
-                <div className="ai-core-inner">
-                  AI
-                </div>
-              </div>
-            </div>
-
-            <div className="ai-checking-content">
-
-              <h2>
-                Testingiz sun’iy intellekt tomonidan
-                ko‘rib chiqilmoqda
-              </h2>
-
-              <p className="ai-checking-main">
-                Iltimos, kutib turing...
-              </p>
-
-              <div className="ai-progress">
-                <div className="ai-progress-bar"></div>
-              </div>
-
-              <div className="ai-time">
-                <span>⏱</span>
-                Taxminiy vaqt: <strong>2–2.5 daqiqa</strong>
-              </div>
-
-              <div className="ai-fullscreen-warning">
-                <span>🔒</span>
-
-                <div>
-                  <strong>Fullscreen rejimidan chiqmang</strong>
-
-                  <p>
-                    AI tekshiruv tugaguncha sahifani yopmang
-                    yoki fullscreen rejimidan chiqmang.
-                  </p>
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-        </div>
-      )}
-
-
       {/* =================================================
           HEADER
       ================================================= */}
