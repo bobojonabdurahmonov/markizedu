@@ -346,10 +346,18 @@ export default function WritingTestPage() {
     }
 
     // Minimal 140 ta so'z talabi
-    if (!autoSubmit && wordCount < 140) {
+    // Minimal 140 ta so'z talabi
+    if (wordCount < 140) {
       setSubmitError(
-        `Javobingiz ${wordCount} ta so'zdan iborat. AI tekshiruvi uchun kamida 140 ta so'z yozing!`
+        `Javobingiz ${wordCount} ta so'zdan iborat. AI tekshiruvi uchun kamida 140 ta so'z yozish kerak!`
       );
+    
+      if (autoSubmit) {
+        setError(
+          "Vaqt tugadi, ammo javobingiz 140 ta so'zga yetmagani sababli AI tekshiruviga yuborilmadi."
+        );
+      }
+    
       return;
     }
 
@@ -493,8 +501,14 @@ export default function WritingTestPage() {
       !autoSubmitAttemptedRef.current
     ) {
       autoSubmitAttemptedRef.current = true;
-      submitWriting(true);
-    }
+    
+      if (wordCount >= 140) {
+        submitWriting(true);
+      } else {
+        setError(
+          `Vaqt tugadi! Javobingiz ${wordCount} ta so'z. Kamida 140 ta so'z talab qilinganligi sababli AI tekshiruvi amalga oshirilmadi.`
+        );
+      }
   }, [secondsLeft, attemptId, submitting]);
 
 
