@@ -345,15 +345,14 @@ export default function WritingTestPage() {
     }
 
     // Minimal 140 ta so'z talabi
-    // Minimal 140 ta so'z talabi
     if (wordCount < 140) {
       setSubmitError(
-        `Javobingiz ${wordCount} ta so'zdan iborat. AI tekshiruvi uchun kamida 140 ta so'z yozish kerak!`
+        `Javobingiz ${wordCount} ta so'zdan iborat. Yuborish uchun kamida 140 ta so'z yozish kerak!`
       );
     
       if (autoSubmit) {
         setError(
-          "Vaqt tugadi, ammo javobingiz 140 ta so'zga yetmagani sababli AI tekshiruviga yuborilmadi."
+          "Vaqt tugadi, ammo javobingiz 140 ta so'zga yetmagani sababli yuborilmadi."
         );
       }
     
