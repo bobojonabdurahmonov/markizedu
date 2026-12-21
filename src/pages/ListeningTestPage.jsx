@@ -1099,16 +1099,26 @@ export default function ListeningTestPage() {
   function renderGroupExtras(group) {
     const isMatching = group.question_type === "matching";
     const opts = isMatching ? getGroupOptions(group) : [];
-  
+
+    const origin = String(api.defaults.baseURL || "").replace(/\/api\/?$/, "");
+    const imageSrc = !group.image
+      ? null
+      : group.image.startsWith("http")
+        ? group.image
+        : group.image.startsWith("/")
+          ? `${origin}${group.image}`
+          : `${origin}/media/${group.image}`;
+
     return (
       <>
-        {group.image && (
+        {imageSrc && (
           <div className="blt-group-image">
-            <img src={group.image} alt={group.title || "Question image"} />
-            {hasTable(group) && renderTable(group)}
+            <img src={imageSrc} alt={group.title || "Question image"} />
           </div>
         )}
-  
+
+        {hasTable(group) && renderTable(group)}
+
         {isMatching && opts.some(Boolean) && (
           <div className="blt-match-box">
             <strong>Options</strong>
@@ -1125,7 +1135,6 @@ export default function ListeningTestPage() {
       </>
     );
   }
-
 
   // =========================================================
   // RESULT
