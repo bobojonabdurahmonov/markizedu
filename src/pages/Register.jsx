@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import api from "../api";
 import "./Auth.css";
 import { saveAuth } from "../auth";
-import ChristmasDecor from "../components/ChristmasDecor";
+import ChristmasDecor from "./ChristmasDecor";
 
 export default function Register() {
   const [name, setName] = useState("");
