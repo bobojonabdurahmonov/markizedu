@@ -373,3 +373,28 @@
   }
 }
 
+
+/* ===== IELTS THEME (ko'k-oq) — Auth.css OXIRIGA qo'shing ===== */
+.auth-page {
+  --page-bg: #f4f8fd; --card-bg: #fff; --text-dark: #14213a; --text-muted: #52647f;
+  --border-color: #c5d6ea; --primary-blue: #1463c2; --gradient: #1463c2;
+  --shadow: 0 10px 28px rgba(11, 58, 117, 0.12);
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#0b3a75 0 230px, #f4f8fd 230px);
+}
+
+/* Brend to'q ko'k fon ustida */
+.auth-page .auth-brand { color: #fff; font-size: 26px; letter-spacing: -0.3px; }
+
+.auth-page .auth-card { border-top: 6px solid #1463c2; border-radius: 6px; }
+.auth-page .auth-card h1 { color: #0b3a75; text-align: center; }
+.auth-page .auth-subtitle { text-align: center; padding-bottom: 18px; border-bottom: 1px solid #c5d6ea; margin-bottom: 8px; }
+.auth-page .auth-card label { color: #0b3a75; }
+.auth-page .auth-card input { border-color: #6f8db5; border-radius: 3px; }
+.auth-page .auth-card input:focus { border-color: #1463c2; box-shadow: 0 0 0 3px rgba(20, 99, 194, 0.22); }
+.auth-page .auth-submit { background: #1463c2; border-radius: 4px; box-shadow: none; }
+.auth-page .auth-submit:hover:not(:disabled) { background: #0b3a75; transform: none; box-shadow: none; }
+.auth-page .auth-submit:focus-visible { outline: 3px solid #6aa8f0; outline-offset: 2px; }
+.auth-page .auth-error { padding: 10px 12px; background: #fdecec; border-left: 4px solid #c62828; color: #a11d1d; }
+.auth-page .auth-switch a { color: #1463c2; }
+.auth-page .auth-footer { color: #52647f; }
