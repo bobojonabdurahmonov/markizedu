@@ -1465,3 +1465,67 @@
     margin-bottom: 24px;
   }
 }
+
+/* ===== IELTS THEME (ko'k-oq) — WritingTestPage.css OXIRIGA qo'shing ===== */
+.writing-test-page,
+.writing-warning-page,
+.writing-result-page,
+.writing-loading { background: #f4f8fd; color: #14213a; font-family: Arial, Helvetica, sans-serif; }
+
+/* Tepa panel */
+.writing-test-page .writing-test-header { background: #0b3a75; color: #fff; border-bottom: 3px solid #1463c2; }
+.writing-test-page .writing-brand { color: #fff; }
+.writing-test-page .writing-header-divider { background: rgba(255,255,255,.3); }
+.writing-test-page .writing-test-title span { color: #c6dcf8; }
+.writing-test-page .writing-timer { background: #fff; border: 2px solid #fff; border-radius: 4px; }
+.writing-test-page .writing-timer small { color: #52647f; }
+.writing-test-page .writing-timer strong { color: #0b3a75; font-variant-numeric: tabular-nums; }
+.writing-test-page .writing-timer.warning { border-color: #f59e0b; }
+.writing-test-page .writing-timer.danger { background: #fdecec; border-color: #c62828; }
+.writing-test-page .writing-timer.danger strong { color: #c62828; }
+
+/* Panellar */
+.writing-test-page .writing-task-panel,
+.writing-test-page .writing-answer-panel { border: 1px solid #c5d6ea; border-radius: 6px; }
+.writing-test-page .writing-panel-header,
+.writing-test-page .writing-answer-top { border-bottom: 2px solid #1463c2; }
+.writing-test-page .writing-task-badge { background: #0b3a75; color: #fff; border-radius: 3px; font-size: 12px; }
+.writing-test-page .writing-task-badge.secondary { background: #eaf3fd; color: #0b3a75; }
+.writing-test-page .writing-question {
+  padding: 12px 16px; max-height: 180px; white-space: pre-line; color: #14213a; font-size: 15px;
+  font-weight: 700; font-style: italic; background: #eaf3fd; border: 1px solid #c5d6ea; border-radius: 4px;
+}
+.writing-test-page .writing-image-box { background: #fff; border-color: #c5d6ea; border-radius: 4px; }
+.writing-test-page .writing-answer-top h3 { color: #0b3a75; }
+.writing-test-page .writing-word-count strong { color: #1463c2; }
+.writing-test-page .writing-setting label { color: #52647f; }
+.writing-test-page .writing-setting select { background: #fff; border-color: #6f8db5; border-radius: 3px; font-size: 12px; }
+
+/* Javob maydoni */
+.writing-test-page .writing-answer-panel textarea { border-color: #6f8db5; border-radius: 3px; color: #14213a; }
+.writing-test-page .writing-answer-panel textarea:focus { border-color: #1463c2; box-shadow: 0 0 0 3px rgba(20,99,194,.22); }
+.writing-test-page .writing-answer-bottom { color: #52647f; font-size: 12px; }
+
+/* Tugmalar */
+.writing-start-btn,
+.writing-submit-btn,
+.writing-dashboard-btn { background: #1463c2; border-radius: 4px; }
+.writing-start-btn:hover,
+.writing-submit-btn:hover,
+.writing-dashboard-btn:hover { background: #0b3a75; }
+
+/* Boshlash va natija oynalari */
+.writing-warning-card,
+.writing-result-card,
+.writing-error-box {
+  border: 1px solid #c5d6ea; border-top: 6px solid #1463c2; border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(11,58,117,.1);
+}
+.writing-warning-card h1,
+.writing-result-card h1 { color: #0b3a75; }
+.writing-warning-icon { background: #eaf3fd; border-radius: 6px; }
+.writing-warning-progress span.active { background: #1463c2; }
+.writing-test-info > div,
+.writing-result-stat { background: #eaf3fd; border-color: #c5d6ea; border-radius: 4px; }
+.writing-test-info span,
+.writing-result-stat span { color: #52647f; }
