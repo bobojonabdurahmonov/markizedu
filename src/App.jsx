@@ -77,6 +77,20 @@ function App() {
       </div>
 
       <main className="landing-main">
+        <div className="christmas-tree">
+          <div className="tree-star">⭐</div>
+          <div className="tree-part tree-top">🎄</div>
+          <div className="tree-decorations">
+            <span>🔴</span>
+            <span>🟡</span>
+            <span>🔵</span>
+            <span>🔴</span>
+            <span>✨</span>
+          </div>
+          <div className="tree-gifts">
+            🎁 🎁
+          </div>
+        </div>
         <section className="hero">
           <span className="eyebrow">
             ❄ YOUR IELTS JOURNEY STARTS HERE ❄
