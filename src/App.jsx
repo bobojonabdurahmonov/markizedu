@@ -1,10 +1,51 @@
 
 import "./App.css";
 import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+
+function Snowfall() {
+  const [snowflakes, setSnowflakes] = useState([]);
+
+  useEffect(() => {
+    const flakes = Array.from({ length: 65 }, (_, i) => ({
+      id: i,
+      left: Math.random() * 100,
+      size: Math.random() * 7 + 3,
+      duration: Math.random() * 10 + 7,
+      delay: Math.random() * -15,
+      opacity: Math.random() * 0.6 + 0.3,
+      drift: Math.random() * 100 - 50,
+    }));
+
+    setSnowflakes(flakes);
+  }, []);
+
+  return (
+    <div className="snowfall">
+      {snowflakes.map((flake) => (
+        <span
+          key={flake.id}
+          className="snowflake"
+          style={{
+            left: `${flake.left}%`,
+            width: `${flake.size}px`,
+            height: `${flake.size}px`,
+            opacity: flake.opacity,
+            animationDuration: `${flake.duration}s`,
+            animationDelay: `${flake.delay}s`,
+            "--drift": `${flake.drift}px`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
 
 function App() {
   return (
     <div className="landing">
+      <Snowfall />
+
       <header className="navbar">
         <Link to="/" className="logo">
           <span className="logo-icon">E</span>
@@ -24,7 +65,7 @@ function App() {
       <main className="landing-main">
         <section className="hero">
           <span className="eyebrow">
-            YOUR IELTS JOURNEY STARTS HERE
+            ❄ YOUR IELTS JOURNEY STARTS HERE ❄
           </span>
 
           <h1>
@@ -66,7 +107,7 @@ function App() {
       </main>
 
       <footer>
-        © 2026 englishCentercds · IELTS Practice Platform
+        ❄ © 2026 englishCentercds · IELTS Practice Platform ❄
       </footer>
     </div>
   );
