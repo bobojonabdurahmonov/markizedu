@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import api from "../api";
 import "./Auth.css";
 import { saveAuth } from "../auth";
-import ChristmasDecor from "./ChristmasDecor.js";
+import { ChristmasDecor } from "./ChristmasDecor.js";
 
 export default function Login() {
   const [name, setName] = useState("");
