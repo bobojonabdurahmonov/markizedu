@@ -234,3 +234,88 @@
     padding: 24px;
   }
 }
+
+
+/* =================================
+   NEW YEAR SNOWFALL
+================================= */
+
+.landing {
+  position: relative;
+  overflow: hidden;
+}
+
+.snowfall {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 10;
+}
+
+.snowflake {
+  position: absolute;
+  top: -15px;
+  display: block;
+  background: #b8d9ff;
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(100, 170, 255, 0.5);
+  animation: snowfall linear infinite;
+  will-change: transform;
+}
+
+@keyframes snowfall {
+  0% {
+    transform: translate3d(0, -20px, 0);
+  }
+
+  50% {
+    transform: translate3d(
+      calc(var(--drift) * 0.5),
+      50vh,
+      0
+    );
+  }
+
+  100% {
+    transform: translate3d(
+      var(--drift),
+      105vh,
+      0
+    );
+  }
+}
+
+/* Keep content above background */
+
+.navbar,
+.landing-main,
+.landing footer {
+  position: relative;
+  z-index: 2;
+}
+
+/* New Year badge */
+
+.eyebrow {
+  box-shadow: 0 3px 15px rgba(53, 69, 181, 0.08);
+}
+
+/* Mobile optimization */
+
+@media (max-width: 600px) {
+  .snowflake {
+    box-shadow: 0 0 4px rgba(100, 170, 255, 0.4);
+  }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake {
+    animation: none;
+    display: none;
+  }
+}
