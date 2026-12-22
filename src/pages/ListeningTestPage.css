@@ -2236,3 +2236,129 @@ body {
   font-weight: 700;
   background: rgba(128, 128, 128, 0.12);
 }
+
+
+/* ===== IELTS THEME (ko'k-oq) — ListeningTestPage.css OXIRIGA qo'shing ===== */
+.blt-page.blt-page {
+  --navy: #0b3a75; --blue: #1463c2; --tint: #eaf3fd; --line: #c5d6ea;
+  --bg: #f4f8fd; --paper: #fff; --ink: #14213a; --muted: #52647f; --head: #0b3a75;
+  background: var(--bg); color: var(--ink);
+  font-family: Arial, Helvetica, sans-serif;
+}
+.blt-page.blt-page.dark {
+  --navy: #9cc7ff; --blue: #4c94ea; --tint: #17304f; --line: #2d4668;
+  --bg: #0c1522; --paper: #121e30; --ink: #e8eff9; --muted: #9db0cb; --head: #0e2f5c;
+}
+
+/* Tepa panel */
+.blt-page.blt-page .blt-testbar,
+.blt-page.blt-page .blt-topbar { background: var(--head); color: #fff; border-bottom: 3px solid var(--blue); }
+.blt-page.blt-page .blt-testbar .blt-progress-text,
+.blt-page.blt-page .blt-testbar .blt-brand-text span,
+.blt-page.blt-page .blt-topbar .blt-brand-text span { color: #c6dcf8; }
+.blt-page.blt-page .blt-brand-mark { background: #fff; color: #0b3a75; border-radius: 4px; }
+.blt-page.blt-page .blt-timer { background: #fff; border-color: #fff; color: #0b3a75; border-radius: 4px; font-size: 15px; }
+.blt-page.blt-page .blt-timer.danger { background: #fdecec; color: #b91c1c; }
+.blt-page.blt-page .blt-theme-btn { background: transparent; border-color: rgba(255,255,255,.45); color: #fff; border-radius: 4px; }
+.blt-page.blt-page .blt-progress-fill { background: var(--blue); }
+
+/* Sahifa va kartalar */
+.blt-page.blt-page .blt-start-page,
+.blt-page.blt-page .blt-result-page { background: var(--bg); }
+.blt-page.blt-page .blt-start-card,
+.blt-page.blt-page .blt-result-card,
+.blt-page.blt-page .blt-review-card,
+.blt-page.blt-page .blt-group-card {
+  background: var(--paper); border: 1px solid var(--line); border-radius: 6px; box-shadow: none;
+}
+.blt-page.blt-page .blt-start-card { border-top: 6px solid var(--blue); }
+.blt-page.blt-page .blt-sidebar { background: var(--paper); border-color: var(--line); }
+
+/* Section sarlavhasi: IELTS "Part" bloki */
+.blt-page.blt-page .blt-section-header {
+  padding: 14px 18px; background: var(--tint); border: 1px solid var(--line);
+  border-left: 5px solid var(--blue); border-radius: 4px;
+}
+.blt-page.blt-page .blt-section-header h1 { font-size: 20px; color: var(--navy); }
+.blt-page.blt-page .blt-section-header p { color: var(--ink); font-size: 14px; }
+.blt-page.blt-page .blt-section-label,
+.blt-page.blt-page .blt-group-type { color: var(--blue); }
+
+/* Savol guruhi */
+.blt-page.blt-page .blt-group-header { background: var(--paper); border-bottom: 2px solid var(--blue); }
+.blt-page.blt-page .blt-group-header h2 { font-size: 18px; color: var(--navy); }
+.blt-page.blt-page .blt-group-instructions { background: var(--paper); border: 0; color: var(--ink); font-size: 14px; font-style: italic; }
+.blt-page.blt-page .blt-group-instructions strong { display: none; }
+.blt-page.blt-page .blt-group-heading { color: var(--navy); font-size: 19px; }
+.blt-page.blt-page .blt-subheading { color: var(--navy); border-color: var(--line); }
+
+/* Savollar */
+.blt-page.blt-page .blt-question { border: 0; padding: 9px 0; }
+.blt-page.blt-page .blt-question-number {
+  background: var(--paper); color: var(--navy); border: 2px solid var(--blue); border-radius: 3px; font-size: 13px;
+}
+.blt-page.blt-page .blt-question-prompt { font-weight: 400; font-size: 15px; }
+/* JSON matnida "•" borligi uchun CSS nuqtasi olib tashlandi */
+.blt-page.blt-page .blt-info-line { padding-left: 55px; margin: 6px 0; font-size: 15px; }
+.blt-page.blt-page .blt-info-line::before { content: none; }
+.blt-page.blt-page .blt-info-line.sub { padding-left: 75px; }
+.blt-page.blt-page .blt-info-line.sub::before { content: "–"; left: 60px; }
+
+/* Javob maydonlari */
+.blt-page.blt-page .blt-inline-input,
+.blt-page.blt-page .blt-text-input {
+  background: var(--paper); color: var(--ink); border: 1px solid #6f8db5; border-radius: 3px; font-size: 14px;
+}
+.blt-page.blt-page .blt-inline-input:focus,
+.blt-page.blt-page .blt-text-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(20,99,194,.25); }
+.blt-page.blt-page .blt-inline-input:focus::placeholder { color: transparent; }
+
+/* A/B/C variantlar */
+.blt-page.blt-page .blt-option { background: transparent; border: 1px solid transparent; border-radius: 4px; min-height: 40px; padding: 6px 10px; }
+.blt-page.blt-page .blt-option:hover { background: var(--tint); }
+.blt-page.blt-page .blt-option.selected { background: var(--tint); border-color: var(--blue); }
+.blt-page.blt-page .blt-option:focus-within { outline: 2px solid var(--blue); }
+.blt-page.blt-page .blt-option-letter { background: var(--paper); color: var(--navy); border: 2px solid var(--blue); border-radius: 50%; }
+.blt-page.blt-page .blt-option.selected .blt-option-letter { background: var(--blue); color: #fff; }
+.blt-page.blt-page .blt-option-text { font-size: 14px; }
+
+/* Matching */
+.blt-page.blt-page .blt-match-box { background: var(--paper); border: 2px solid var(--blue); border-radius: 4px; }
+.blt-page.blt-page .blt-match-item b { background: var(--tint); color: var(--navy); border-radius: 3px; }
+.blt-page.blt-page .blt-letter-btn { background: var(--paper); color: var(--navy); border: 1px solid #6f8db5; border-radius: 3px; }
+.blt-page.blt-page .blt-letter-btn:hover { background: var(--tint); }
+.blt-page.blt-page .blt-letter-btn.selected { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* ===== Zamonaviy jadval ===== */
+.blt-page.blt-page .blt-table-wrap { margin: 16px 20px 22px; border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+.blt-page.blt-page .blt-table { min-width: 640px; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 2.3; }
+.blt-page.blt-page .blt-table th {
+  background: var(--head); color: #fff; padding: 12px 14px; border: 0; border-right: 1px solid rgba(255,255,255,.2); line-height: 1.4;
+}
+.blt-page.blt-page .blt-table td { padding: 14px; border: 0; border-top: 1px solid var(--line); border-right: 1px solid var(--line); vertical-align: top; }
+.blt-page.blt-page .blt-table tr > :last-child { border-right: 0; }
+.blt-page.blt-page .blt-table tbody tr:nth-child(even) td { background: var(--bg); }
+.blt-page.blt-page .blt-table td:first-child { background: var(--tint); color: var(--navy); font-weight: 700; }
+.blt-page.blt-page .blt-table .blt-inline-input { width: 120px; margin: 0 4px; }
+
+/* Pastki navigatsiya va tugmalar */
+.blt-page.blt-page .blt-bottom-navigation { background: var(--paper); border-top: 2px solid var(--blue); }
+.blt-page.blt-page .blt-jump-btn { background: var(--paper); color: var(--ink); border-color: var(--line); border-radius: 2px; }
+.blt-page.blt-page .blt-jump-btn.answered { background: var(--blue); border-color: var(--blue); color: #fff; }
+.blt-page.blt-page .blt-primary-btn,
+.blt-page.blt-page .blt-submit-btn,
+.blt-page.blt-page .blt-start-btn { background: var(--blue); color: #fff; border-radius: 4px; }
+.blt-page.blt-page .blt-primary-btn:hover:not(:disabled),
+.blt-page.blt-page .blt-submit-btn:hover:not(:disabled),
+.blt-page.blt-page .blt-start-btn:hover:not(:disabled) { background: #0e4f9e; }
+.blt-page.blt-page .blt-section-btn { background: var(--paper); border-color: var(--line); border-radius: 4px; }
+.blt-page.blt-page .blt-section-btn.active { background: var(--tint); border-color: var(--blue); }
+.blt-page.blt-page .blt-sidebar-audio { background: var(--tint); border-color: var(--line); border-radius: 6px; }
+.blt-page.blt-page .blt-disc { background: radial-gradient(circle, #1463c2 0 22%, #0b2f5e 23% 100%); box-shadow: inset 0 0 0 4px #1463c2; }
+
+@media (max-width: 760px) {
+  .blt-page.blt-page .blt-table-wrap { margin: 12px 10px 16px; }
+  .blt-page.blt-page .blt-info-line { padding-left: 39px; }
+  .blt-page.blt-page .blt-info-line.sub { padding-left: 55px; }
+  .blt-page.blt-page .blt-info-line.sub::before { left: 42px; }
+}
