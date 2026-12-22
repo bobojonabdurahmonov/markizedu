@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import api from "../api";
 import "./Auth.css";
 import { saveAuth } from "../auth";
+import ChristmasDecor from "../components/ChristmasDecor";
 
 export default function Register() {
   const [name, setName] = useState("");
@@ -103,6 +104,7 @@ export default function Register() {
 
   return (
     <main className="auth-page">
+      <ChristmasDecor />
       <Link to="/" className="auth-brand">
         englishCentercds
       </Link>
