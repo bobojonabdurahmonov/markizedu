@@ -62,7 +62,7 @@ export default function TestPage() {
 
   const [split, setSplit] = useState(50);
   const [fontSize, setFontSize] = useState("medium");
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState("light");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [started, setStarted] = useState(false);
