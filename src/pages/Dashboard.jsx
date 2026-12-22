@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { clearAuth } from "../auth";
 import api from "../api";
 import "./Dashboard.css";
+import ChristmasDecor from "./ChristmasDecor";
 
 const readingCategories = [
   { value: "", label: "-" },
@@ -120,6 +121,7 @@ export default function Dashboard() {
   const [loadingTests, setLoadingTests] = useState(true);
   const [testsError, setTestsError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [snowEnabled, setSnowEnabled] = useState(true);
 
   useEffect(() => {
       let cancelled = false;
@@ -356,6 +358,7 @@ export default function Dashboard() {
 
   return (
     <div className={`dashboard ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}>
+      <ChristmasDecor snowEnabled={snowEnabled} />
       <aside className="sidebar">
         <button
           className="sidebar-toggle"
@@ -383,8 +386,19 @@ export default function Dashboard() {
             <div className="user-avatar">
               {user?.username?.charAt(0).toUpperCase() || "U"}
             </div>
-
-            <div>
+          
+            <button
+              type="button"
+              className={`snow-toggle ${snowEnabled ? "active" : ""}`}
+              onClick={() => setSnowEnabled((previous) => !previous)}
+              aria-label={snowEnabled ? "Qorni o‘chirish" : "Qorni yoqish"}
+              aria-pressed={snowEnabled}
+              title={snowEnabled ? "Qorni o‘chirish" : "Qorni yoqish"}
+            >
+              ❄️
+            </button>
+          
+            <div className="user-details">
               <h4>{user?.username}</h4>
               <p>IELTS Student</p>
             </div>
