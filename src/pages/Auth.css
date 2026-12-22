@@ -167,3 +167,209 @@
     font-size: 19px;
   }
 }
+
+
+/* =====================================
+   CHRISTMAS AUTH DECORATIONS
+===================================== */
+
+.auth-page {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* Keep form above decorations */
+
+.auth-brand,
+.auth-card {
+  position: relative;
+  z-index: 5;
+}
+
+/* Decoration wrapper */
+
+.christmas-decor {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Snow */
+
+.christmas-decor .snowfall {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.christmas-decor .snowflake {
+  position: absolute;
+  top: -15px;
+  border-radius: 50%;
+  background: #b8dfff;
+  box-shadow: 0 0 7px rgba(100, 170, 255, 0.6);
+  animation: auth-snowfall linear infinite;
+  will-change: transform;
+}
+
+@keyframes auth-snowfall {
+  0% {
+    transform: translate(0, -20px);
+  }
+
+  50% {
+    transform: translate(
+      calc(var(--drift) * 0.5),
+      50vh
+    );
+  }
+
+  100% {
+    transform: translate(var(--drift), 105vh);
+  }
+}
+
+/* Icicles */
+
+.auth-icicles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 35px;
+  z-index: 3;
+}
+
+.auth-icicle {
+  position: absolute;
+  top: 0;
+  background: linear-gradient(
+    to bottom,
+    #f5fcff,
+    #a5d9f5,
+    rgba(255,255,255,0.3)
+  );
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 2px 3px #b9e7ff);
+  animation: ice-shine 3s infinite alternate;
+}
+
+@keyframes ice-shine {
+  from {
+    opacity: 0.65;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Christmas lights */
+
+.auth-christmas-lights {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  z-index: 2;
+}
+
+.auth-christmas-lights span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #facc15;
+  box-shadow: 0 0 12px #facc15;
+  animation: light-blink 1.5s infinite alternate;
+  animation-delay: calc(var(--i) * 0.15s);
+}
+
+.auth-christmas-lights span:nth-child(3n) {
+  background: #ef4444;
+  box-shadow: 0 0 12px #ef4444;
+}
+
+.auth-christmas-lights span:nth-child(3n + 1) {
+  background: #22c55e;
+  box-shadow: 0 0 12px #22c55e;
+}
+
+@keyframes light-blink {
+  from {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+/* Christmas tree */
+
+.auth-christmas-tree {
+  position: absolute;
+  right: 35px;
+  bottom: 25px;
+  width: 130px;
+  text-align: center;
+  z-index: 2;
+}
+
+.auth-tree-star {
+  font-size: 25px;
+  animation: tree-star-glow 1.5s infinite alternate;
+}
+
+.auth-tree-icon {
+  font-size: 95px;
+  line-height: 1.2;
+}
+
+.auth-tree-gifts {
+  font-size: 23px;
+  margin-top: -5px;
+}
+
+@keyframes tree-star-glow {
+  to {
+    transform: scale(1.2);
+    filter: brightness(1.5);
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 550px) {
+  .auth-christmas-tree {
+    right: -15px;
+    bottom: 5px;
+    transform: scale(0.7);
+    transform-origin: bottom right;
+    opacity: 0.7;
+  }
+
+  .auth-christmas-lights {
+    top: 40px;
+  }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-decor .snowflake,
+  .auth-icicle,
+  .auth-christmas-lights span,
+  .auth-tree-star {
+    animation: none;
+  }
+}
+
