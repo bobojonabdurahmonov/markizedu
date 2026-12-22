@@ -62,6 +62,20 @@ function App() {
         </div>
       </header>
 
+      <div className="icicles">
+        {Array.from({ length: 35 }).map((_, i) => (
+          <span
+            key={i}
+            className="icicle"
+            style={{
+              left: `${(i / 35) * 100}%`,
+              height: `${Math.random() * 25 + 15}px`,
+              width: `${Math.random() * 7 + 4}px`,
+            }}
+          />
+        ))}
+      </div>
+
       <main className="landing-main">
         <section className="hero">
           <span className="eyebrow">
