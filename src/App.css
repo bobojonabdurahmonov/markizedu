@@ -28,6 +28,112 @@
   letter-spacing: -0.5px;
 }
 
+/* ICICLES - NAVBAR DECORATION */
+
+.navbar {
+  position: relative;
+  z-index: 12;
+}
+
+.icicles {
+  position: relative;
+  height: 30px;
+  width: 100%;
+  display: flex;
+  z-index: 11;
+  pointer-events: none;
+}
+
+.icicle {
+  position: absolute;
+  top: 0;
+  background: linear-gradient(
+    to bottom,
+    #e8f7ff,
+    #a8dcf5,
+    rgba(255, 255, 255, 0.3)
+  );
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 2px 3px #b9e7ff);
+  animation: ice-glow 3s infinite alternate ease-in-out;
+}
+
+@keyframes ice-glow {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* CHRISTMAS TREE */
+
+.christmas-tree {
+  position: absolute;
+  top: 25px;
+  right: 7%;
+  width: 145px;
+  height: 210px;
+  z-index: 1;
+  text-align: center;
+  pointer-events: none;
+}
+
+.tree-star {
+  font-size: 28px;
+  animation: star-glow 1.5s infinite alternate;
+}
+
+.tree-part {
+  font-size: 110px;
+  line-height: 1.2;
+}
+
+.tree-decorations {
+  position: absolute;
+  top: 75px;
+  left: 10px;
+  width: 125px;
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 15px;
+  font-size: 15px;
+}
+
+.tree-gifts {
+  font-size: 23px;
+  margin-top: -8px;
+}
+
+@keyframes star-glow {
+  from {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  to {
+    transform: scale(1.2);
+    filter: brightness(1.5);
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .christmas-tree {
+    position: relative;
+    top: auto;
+    right: auto;
+    margin: 15px auto -25px;
+    transform: scale(0.8);
+  }
+
+  .icicles {
+    height: 23px;
+  }
+}
+
 .logo-icon {
   width: 42px;
   height: 42px;
