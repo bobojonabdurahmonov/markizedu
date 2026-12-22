@@ -1,8 +1,9 @@
 
 import { useEffect, useState } from "react";
 
-export default function ChristmasDecor() {
+export default function ChristmasDecor({ snowEnabled = true }) {
   const [snowflakes, setSnowflakes] = useState([]);
+  const [icicles, setIcicles] = useState([]);
 
   useEffect(() => {
     setSnowflakes(
@@ -15,54 +16,58 @@ export default function ChristmasDecor() {
         drift: Math.random() * 100 - 50,
       }))
     );
+
+    setIcicles(
+      Array.from({ length: 45 }, (_, i) => ({
+        id: i,
+        left: (i / 45) * 100,
+        height: Math.random() * 24 + 12,
+        width: Math.random() * 7 + 4,
+      }))
+    );
   }, []);
 
   return (
     <div className="christmas-decor">
-      {/* Falling snow */}
-      <div className="snowfall">
-        {snowflakes.map((flake) => (
-          <span
-            key={flake.id}
-            className="snowflake"
-            style={{
-              left: `${flake.left}%`,
-              width: `${flake.size}px`,
-              height: `${flake.size}px`,
-              animationDuration: `${flake.duration}s`,
-              animationDelay: `${flake.delay}s`,
-              "--drift": `${flake.drift}px`,
-            }}
-          />
-        ))}
-      </div>
+      {snowEnabled && (
+        <div className="snowfall">
+          {snowflakes.map((flake) => (
+            <span
+              key={flake.id}
+              className="snowflake"
+              style={{
+                left: `${flake.left}%`,
+                width: `${flake.size}px`,
+                height: `${flake.size}px`,
+                animationDuration: `${flake.duration}s`,
+                animationDelay: `${flake.delay}s`,
+                "--drift": `${flake.drift}px`,
+              }}
+            />
+          ))}
+        </div>
+      )}
 
-      {/* Icicles */}
       <div className="auth-icicles">
-        {Array.from({ length: 45 }, (_, i) => (
+        {icicles.map((icicle) => (
           <span
-            key={i}
+            key={icicle.id}
             className="auth-icicle"
             style={{
-              left: `${(i / 45) * 100}%`,
-              height: `${Math.random() * 24 + 12}px`,
-              width: `${Math.random() * 7 + 4}px`,
+              left: `${icicle.left}%`,
+              height: `${icicle.height}px`,
+              width: `${icicle.width}px`,
             }}
           />
         ))}
       </div>
 
-      {/* Christmas decorations */}
       <div className="auth-christmas-lights">
         {Array.from({ length: 12 }, (_, i) => (
-          <span
-            key={i}
-            style={{ "--i": i }}
-          />
+          <span key={i} style={{ "--i": i }} />
         ))}
       </div>
 
-      {/* Christmas tree */}
       <div className="auth-christmas-tree">
         <div className="auth-tree-star">⭐</div>
         <div className="auth-tree-icon">🎄</div>
