@@ -387,6 +387,12 @@ export default function Dashboard() {
               {user?.username?.charAt(0).toUpperCase() || "U"}
             </div>
           
+          
+            <div className="user-details">
+              <h4>{user?.username}</h4>
+              <p>IELTS Student</p>
+            </div>
+            
             <button
               type="button"
               className={`snow-toggle ${snowEnabled ? "active" : ""}`}
@@ -397,11 +403,6 @@ export default function Dashboard() {
             >
               ❄️
             </button>
-          
-            <div className="user-details">
-              <h4>{user?.username}</h4>
-              <p>IELTS Student</p>
-            </div>
           </div>
 
           <button className="logout-btn" onClick={handleLogout}>
