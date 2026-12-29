@@ -526,7 +526,7 @@ export default function Dashboard() {
                     <span>
                       ☰ {activeType === "Listening" ? 40 : test.questionCount} questions
                     </span>
-                    <span>◷ {test.duration} minutes</span>
+                    <span>◷ 40 minutes</span>
                   </div>
 
                   <button
