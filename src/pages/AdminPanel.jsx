@@ -370,6 +370,25 @@ function normalizeGroup(raw, gi) {
   }
   summary = summary.replace(/\[\d+\]/g, "____");
 
+    let rawItems = raw.questions || raw.items || [];
+  if (!rawItems.length && Array.isArray(raw.answers)) {
+    rawItems = raw.answers.map((a, i) => ({ answer: a, answer_location: raw.answer_locations?.[i] }));
+  }
+
+  let headings = raw.headings ?? raw.choices ?? null;
+  if (typeof headings === "string") headings = lines(headings);
+  if (headings) {
+    headings = headings.map((h) => String(h).trim()).filter(Boolean);
+  } else if (type === "matching_headings") {
+    const withOpts = rawItems.find((q) => q.options?.length);
+    headings = (withOpts?.options || []).map((o) => String(o).replace(/^[ivxlcdm]+\.\s*/i, "").trim());
+  } else {
+    headings = [];
+  }
+
+  const TF = { T: "TRUE", TRUE: "TRUE", F: "FALSE", FALSE: "FALSE", NG: "NOT GIVEN", "NOT GIVEN": "NOT GIVEN" };
+  const YN = { Y: "YES", YES: "YES", N: "NO", NO: "NO", NG: "NOT GIVEN", "NOT GIVEN": "NOT GIVEN" };
+
     let items = rawItems.map((q) => {
     const ans = q.answer ?? q.correct_answer ?? "";
     const answer = Array.isArray(ans) ? ans.join(" / ") : String(ans).trim();
