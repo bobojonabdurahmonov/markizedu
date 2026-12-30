@@ -1046,3 +1046,102 @@
 .rd-app .rd-countdown-content p { color: #c6dcf8; }
 .rd-app .rd-countdown-number { color: #fff; text-shadow: none; }
 .rd-app .rd-start-btn { background: #fff; color: #0b3a75; border-radius: 4px; }
+
+/* Reading review: answer evidence and question feedback */
+.rd-evidence-highlight {
+  background: #bbf7d0;
+  color: #14532d;
+  border-bottom: 2px solid #16a34a;
+  border-radius: 4px;
+  padding: 1px 2px;
+  scroll-margin: 110px;
+}
+
+.rd-review-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.rd-review-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-weight: 700;
+}
+
+.rd-review-status.is-correct,
+.rd-inline-review.is-correct {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.rd-review-status.is-wrong,
+.rd-inline-review.is-wrong {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.rd-review-correct-answer {
+  color: var(--text-color, #334155);
+}
+
+.rd-evidence-button {
+  border: 1px solid #16a34a;
+  border-radius: 7px;
+  background: transparent;
+  color: #15803d;
+  padding: 5px 9px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.rd-evidence-button:hover {
+  background: #dcfce7;
+}
+
+.rd-evidence-missing {
+  color: #a16207;
+  font-size: 12px;
+}
+
+.rd-inline-review {
+  display: inline-block;
+  margin: 4px 6px;
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.rd-radio-option.rd-review-correct-option {
+  border-color: #16a34a !important;
+  background: #f0fdf4 !important;
+  color: #166534;
+}
+
+.rd-radio-option.rd-review-wrong-option {
+  border-color: #dc2626 !important;
+  background: #fef2f2 !important;
+  color: #991b1b;
+}
+
+.rd-review-select {
+  border-color: #94a3b8;
+}
+
+.rd-res-error {
+  margin: 12px 0;
+}
+
+.rd-res-review-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
