@@ -534,34 +534,41 @@ export default function TestPage() {
           };
         })
         .filter(Boolean)
-        .sort((a, b) => a.start - b.start || a.end - b.end);
+        .sort((a, b) => a.start - b.start || a.questionNumber - b.questionNumber);
 
-      if (!evidenceRanges.length) return text;
+            if (!evidenceRanges.length) return text;
 
-      const parts = [];
-      let cursor = 0;
+      // Matnni barcha dalil chegaralari bo'yicha bo'laklarga ajratamiz
+      const points = [
+        ...new Set([0, text.length, ...evidenceRanges.flatMap((r) => [r.start, r.end])]),
+      ].sort((a, b) => a - b);
 
-      evidenceRanges.forEach((range) => {
-        // Bir-birining ustiga tushgan evidence'larni JSX ichida chalkashtirmaymiz.
-        if (range.start < cursor || range.end > text.length) return;
+      return points.slice(0, -1).map((start, i) => {
+        const end = points[i + 1];
+        const piece = text.slice(start, end);
+        const covered = evidenceRanges.some((r) => r.start <= start && r.end >= end);
+        if (!covered) return piece;
 
-        parts.push(text.slice(cursor, range.start));
-        parts.push(
-          <mark
-            key={`evidence-${range.questionId}`}
-            id={`rd-evidence-${range.questionId}`}
-            className="rd-evidence-highlight"
-            title={`Question ${range.questionNumber} answer evidence`}
-          >
-            {text.slice(range.start, range.end)}
-          </mark>
+        const startingHere = evidenceRanges.filter((r) => r.start === start);
+
+        return (
+          <React.Fragment key={start}>
+            {startingHere.map((r) => (
+              <button
+                type="button"
+                key={r.questionId}
+                id={`rd-evidence-${r.questionId}`}
+                className="rd-evidence-badge"
+                title={`Go to question ${r.questionNumber}`}
+                onClick={() => scrollToQuestion(r.questionId)}
+              >
+                {r.questionNumber}
+              </button>
+            ))}
+            <mark className="rd-evidence-highlight">{piece}</mark>
+          </React.Fragment>
         );
-        cursor = range.end;
       });
-
-      parts.push(text.slice(cursor));
-      return parts;
-    }
 
     const marks = markedWords
       .filter((m) => m.passageId === passageId && m.block === blockIndex)
