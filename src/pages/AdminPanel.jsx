@@ -271,12 +271,12 @@ function parsePassageGroups(rawGroups) {
       if (type === "multiple_choice") {
         const opts = (q.options || []).map((o) => String(o).replace(/^[A-F]\.\s*/, ""));
         while (opts.length < 4) opts.push("");
-        return { uid: uid(), prompt, options: opts, answer };
+        return { uid: uid(), prompt, options: opts, answer, answerLocation };
       }
       if (type === "matching_headings") {
-        return { uid: uid(), prompt, answer: answer.replace(/^[ivxlcdm]+\.\s*/i, "") };
+        return { uid: uid(), prompt, answer: answer.replace(/^[ivxlcdm]+\.\s*/i, ""), answerLocation };
       }
-      if (type === "summary_completion") return { uid: uid(), prompt: "", answer };
+      if (type === "summary_completion") return { uid: uid(), prompt: "", answer, answerLocation };
       return { uid: uid(), prompt, answer, answerLocation };
     });
     return {
@@ -370,26 +370,7 @@ function normalizeGroup(raw, gi) {
   }
   summary = summary.replace(/\[\d+\]/g, "____");
 
-  let rawItems = raw.questions || raw.items || [];
-  if (!rawItems.length && Array.isArray(raw.answers)) {
-    rawItems = raw.answers.map((a, i) => ({ answer: a, answer_location: raw.answer_locations?.[i] }));
-  }
-
-  let headings = raw.headings ?? raw.choices ?? null;
-  if (typeof headings === "string") headings = lines(headings);
-  if (headings) {
-    headings = headings.map((h) => String(h).trim()).filter(Boolean);
-  } else if (type === "matching_headings") {
-    const withOpts = rawItems.find((q) => q.options?.length);
-    headings = (withOpts?.options || []).map((o) => String(o).replace(/^[ivxlcdm]+\.\s*/i, "").trim());
-  } else {
-    headings = [];
-  }
-
-  const TF = { T: "TRUE", TRUE: "TRUE", F: "FALSE", FALSE: "FALSE", NG: "NOT GIVEN", "NOT GIVEN": "NOT GIVEN" };
-  const YN = { Y: "YES", YES: "YES", N: "NO", NO: "NO", NG: "NOT GIVEN", "NOT GIVEN": "NOT GIVEN" };
-
-  let items = rawItems.map((q) => {
+    let items = rawItems.map((q) => {
     const ans = q.answer ?? q.correct_answer ?? "";
     const answer = Array.isArray(ans) ? ans.join(" / ") : String(ans).trim();
     const prompt = String(q.prompt ?? q.paragraph ?? q.question ?? q.statement ?? "").trim();
@@ -408,12 +389,12 @@ function normalizeGroup(raw, gi) {
           const idx = opts.findIndex((o) => o && o.toLowerCase() === answer.toLowerCase());
           if (idx >= 0) a = letter(idx);
         }
-        return { uid: uid(), prompt, options: opts, answer: a, answerLocation  };
+        return { uid: uid(), prompt, options: opts, answer: a };
       }
       case "true_false_not_given":
-        return { uid: uid(), prompt, answer: TF[key] || "", answerLocation  };
+        return { uid: uid(), prompt, answer: TF[key] || "" };
       case "yes_no_not_given":
-        return { uid: uid(), prompt, answer: YN[key] || "", answerLocation };
+        return { uid: uid(), prompt, answer: YN[key] || "" };
       case "matching_headings": {
         let a = "";
         const dotted = answer.match(/^([ivxlcdm]+)\./i);
@@ -424,16 +405,18 @@ function normalizeGroup(raw, gi) {
           const idx = headings.findIndex((h) => h.toLowerCase() === answer.toLowerCase());
           if (idx >= 0) a = ROMAN[idx];
         }
-        return { uid: uid(), prompt: prompt.replace(/^Paragraph\s+/i, "").toUpperCase(), answer: a, answerLocation  };
+        return { uid: uid(), prompt: prompt.replace(/^Paragraph\s+/i, "").toUpperCase(), answer: a };
       }
       case "matching_information":
-        return { uid: uid(), prompt, answer: key};
+        return { uid: uid(), prompt, answer: key };
       case "summary_completion":
-        return { uid: uid(), prompt: "", answer, answerLocation };
+        return { uid: uid(), prompt: "", answer };
       default:
         return { uid: uid(), prompt, answer };
     }
   });
+
+  // answerLocation hamma savol turiga shu yerda qo'shiladi
   items = items.map((it, i) => ({ ...it, answerLocation: readLocation(rawItems[i]) }));
   if (type === "summary_completion") {
     const n = gapCount(summary);
