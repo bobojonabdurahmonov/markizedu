@@ -56,8 +56,28 @@ const emptyBlocks = () => [{ uid: uid(), type: "paragraph", text: "" }];
 const lines = (s) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
 function newItem(type) {
-  if (type === "multiple_choice") return { uid: uid(), prompt: "", options: ["", "", "", ""], answer: "" };
-  return { uid: uid(), prompt: "", answer: "" };
+  const base = {
+    uid: uid(),
+    answerLocation: {
+      paragraph: "",
+      text: "",
+    },
+  };
+
+  if (type === "multiple_choice") {
+    return {
+      ...base,
+      prompt: "",
+      options: ["", "", "", ""],
+      answer: "",
+    };
+  }
+
+  return {
+    ...base,
+    prompt: "",
+    answer: "",
+  };
 }
 function newGroup(type) {
   return {
@@ -71,7 +91,19 @@ function newGroup(type) {
   };
 }
 function cloneGroup(g) {
-  return { ...g, uid: uid(), items: g.items.map((it) => ({ ...it, uid: uid(), options: it.options ? [...it.options] : undefined })) };
+  return {
+    ...g,
+    uid: uid(),
+    items: g.items.map((it) => ({
+      ...it,
+      uid: uid(),
+      options: it.options ? [...it.options] : undefined,
+      answerLocation: {
+        paragraph: it.answerLocation?.paragraph || "",
+        text: it.answerLocation?.text || "",
+      },
+    })),
+  };
 }
 function moveItem(arr, i, dir) {
   const j = i + dir;
@@ -107,24 +139,87 @@ function isAnswered(g, it) {
   return String(it.answer).trim() !== "" && (g.type === "summary_completion" || !!it.prompt.trim());
 }
 function buildQuestions(g, startNo) {
-  const base = (i) => ({ number: startNo + i, points: 1 });
+  const base = (i, it) => {
+    const paragraph = String(
+      it.answerLocation?.paragraph || ""
+    ).trim();
+
+    const text = String(
+      it.answerLocation?.text || ""
+    ).trim();
+
+    return {
+      number: startNo + i,
+      points: 1,
+      answer_location: text
+        ? { paragraph, text }
+        : {},
+    };
+  };
+
   const headingList = lines(g.choices);
+
   return g.items.map((it, i) => {
     switch (g.type) {
       case "multiple_choice":
-        return { ...base(i), prompt: it.prompt.trim(), options: it.options.map((o, k) => `${letter(k)}. ${o.trim()}`), correct_answer: it.answer };
+        return {
+          ...base(i, it),
+          prompt: it.prompt.trim(),
+          options: it.options.map(
+            (o, k) => `${letter(k)}. ${o.trim()}`
+          ),
+          correct_answer: it.answer,
+        };
+
       case "true_false_not_given":
-        return { ...base(i), prompt: it.prompt.trim(), options: ["TRUE", "FALSE", "NOT GIVEN"], correct_answer: it.answer };
+        return {
+          ...base(i, it),
+          prompt: it.prompt.trim(),
+          options: ["TRUE", "FALSE", "NOT GIVEN"],
+          correct_answer: it.answer,
+        };
+
       case "yes_no_not_given":
-        return { ...base(i), prompt: it.prompt.trim(), options: ["YES", "NO", "NOT GIVEN"], correct_answer: it.answer };
+        return {
+          ...base(i, it),
+          prompt: it.prompt.trim(),
+          options: ["YES", "NO", "NOT GIVEN"],
+          correct_answer: it.answer,
+        };
+
       case "matching_headings":
-        return { ...base(i), prompt: `Paragraph ${it.prompt}`, options: headingList.map((h, k) => `${ROMAN[k]}. ${h}`), correct_answer: it.answer };
+        return {
+          ...base(i, it),
+          prompt: `Paragraph ${it.prompt}`,
+          options: headingList.map(
+            (h, k) => `${ROMAN[k]}. ${h}`
+          ),
+          correct_answer: it.answer,
+        };
+
       case "matching_information":
-        return { ...base(i), prompt: it.prompt.trim(), options: g._letters, correct_answer: it.answer };
+        return {
+          ...base(i, it),
+          prompt: it.prompt.trim(),
+          options: g._letters,
+          correct_answer: it.answer,
+        };
+
       case "summary_completion":
-        return { ...base(i), prompt: `Gap ${startNo + i}`, options: [], correct_answer: splitAlts(it.answer) };
+        return {
+          ...base(i, it),
+          prompt: `Gap ${startNo + i}`,
+          options: [],
+          correct_answer: splitAlts(it.answer),
+        };
+
       default:
-        return { ...base(i), prompt: it.prompt.trim(), options: [], correct_answer: splitAlts(it.answer) };
+        return {
+          ...base(i, it),
+          prompt: it.prompt.trim(),
+          options: [],
+          correct_answer: splitAlts(it.answer),
+        };
     }
   });
 }
@@ -160,6 +255,12 @@ function parsePassageGroups(rawGroups) {
       ? [...new Set(rawItems.flatMap((q) => (q.options || []).map((o) => String(o).replace(/^[ivxlcdm]+\.\s*/i, ""))))].join("\n")
       : "";
     const items = rawItems.map((q) => {
+      const rawLocation = q.answer_location || {};
+
+      const answerLocation = {
+        paragraph: String(rawLocation.paragraph || ""),
+        text: String(rawLocation.text || ""),
+      };
       const answer = answerToText(q.correct_answer ?? q.answer);
       const prompt = String(q.prompt || "").replace(/^Paragraph\s+/i, "");
       if (type === "multiple_choice") {
@@ -171,7 +272,7 @@ function parsePassageGroups(rawGroups) {
         return { uid: uid(), prompt, answer: answer.replace(/^[ivxlcdm]+\.\s*/i, "") };
       }
       if (type === "summary_completion") return { uid: uid(), prompt: "", answer };
-      return { uid: uid(), prompt, answer };
+      return { uid: uid(), prompt, answer, answerLocation };
     });
     return {
       uid: uid(),
@@ -646,6 +747,56 @@ function GroupEditor({ group, index, total, startNo, letters, open, onToggle, on
                   {group.type !== "summary_completion" && count > 1 && (
                     <button type="button" className="ap-mini" onClick={() => onRemoveItem(it.uid)} title="O‘chirish">✕</button>
                   )}
+
+                  <details className="ap-answer-location">
+                    <summary>
+                      📍 Javob joylashuvi — Review uchun
+                    </summary>
+                  
+                    <div className="ap-answer-location-fields">
+                      <label>Javob qaysi paragrafda?</label>
+                  
+                      <select
+                        value={it.answerLocation?.paragraph || ""}
+                        onChange={(e) =>
+                          onItem(it.uid, {
+                            answerLocation: {
+                              ...(it.answerLocation || {}),
+                              paragraph: e.target.value,
+                            },
+                          })
+                        }
+                      >
+                        <option value="">Paragrafni tanlang</option>
+                  
+                        {letters.map((l) => (
+                          <option key={l} value={l}>
+                            Paragraph {l}
+                          </option>
+                        ))}
+                      </select>
+                  
+                      <label>Passage ichidagi aniq javob dalili</label>
+                  
+                      <textarea
+                        rows={3}
+                        value={it.answerLocation?.text || ""}
+                        onChange={(e) =>
+                          onItem(it.uid, {
+                            answerLocation: {
+                              ...(it.answerLocation || {}),
+                              text: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Passage ichidan javobni tasdiqlovchi jumlani aynan nusxalang..."
+                      />
+                  
+                      <small>
+                        Ushbu jumla student Review sahifasida yashil rangda belgilanadi.
+                      </small>
+                    </div>
+                  </details>
                 </div>
               );
             })}
