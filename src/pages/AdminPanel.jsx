@@ -224,6 +224,11 @@ function buildQuestions(g, startNo) {
   });
 }
 
+const readLocation = (q) => {
+  const loc = q?.answer_location || q?.answerLocation || {};
+  return { paragraph: String(loc.paragraph || ""), text: String(loc.text || "") };
+};
+
 function answerToText(value) {
   if (Array.isArray(value)) return value.join(" / ");
   if (value === null || value === undefined) return "";
@@ -366,7 +371,9 @@ function normalizeGroup(raw, gi) {
   summary = summary.replace(/\[\d+\]/g, "____");
 
   let rawItems = raw.questions || raw.items || [];
-  if (!rawItems.length && Array.isArray(raw.answers)) rawItems = raw.answers.map((a) => ({ answer: a }));
+  if (!rawItems.length && Array.isArray(raw.answers)) {
+    rawItems = raw.answers.map((a, i) => ({ answer: a, answer_location: raw.answer_locations?.[i] }));
+  }
 
   let headings = raw.headings ?? raw.choices ?? null;
   if (typeof headings === "string") headings = lines(headings);
@@ -401,12 +408,12 @@ function normalizeGroup(raw, gi) {
           const idx = opts.findIndex((o) => o && o.toLowerCase() === answer.toLowerCase());
           if (idx >= 0) a = letter(idx);
         }
-        return { uid: uid(), prompt, options: opts, answer: a };
+        return { uid: uid(), prompt, options: opts, answer: a, answerLocation  };
       }
       case "true_false_not_given":
-        return { uid: uid(), prompt, answer: TF[key] || "" };
+        return { uid: uid(), prompt, answer: TF[key] || "", answerLocation  };
       case "yes_no_not_given":
-        return { uid: uid(), prompt, answer: YN[key] || "" };
+        return { uid: uid(), prompt, answer: YN[key] || "", answerLocation };
       case "matching_headings": {
         let a = "";
         const dotted = answer.match(/^([ivxlcdm]+)\./i);
@@ -417,17 +424,17 @@ function normalizeGroup(raw, gi) {
           const idx = headings.findIndex((h) => h.toLowerCase() === answer.toLowerCase());
           if (idx >= 0) a = ROMAN[idx];
         }
-        return { uid: uid(), prompt: prompt.replace(/^Paragraph\s+/i, "").toUpperCase(), answer: a };
+        return { uid: uid(), prompt: prompt.replace(/^Paragraph\s+/i, "").toUpperCase(), answer: a, answerLocation  };
       }
       case "matching_information":
-        return { uid: uid(), prompt, answer: key };
+        return { uid: uid(), prompt, answer: key};
       case "summary_completion":
-        return { uid: uid(), prompt: "", answer };
+        return { uid: uid(), prompt: "", answer, answerLocation };
       default:
         return { uid: uid(), prompt, answer };
     }
   });
-
+  items = items.map((it, i) => ({ ...it, answerLocation: readLocation(rawItems[i]) }));
   if (type === "summary_completion") {
     const n = gapCount(summary);
     if (n) items = Array.from({ length: n }, (_, i) => items[i] || newItem("summary_completion"));
@@ -1008,7 +1015,9 @@ export default function AdminPanel() {
   
   const paragraphs = blocks.filter((b) => b.type === "paragraph" && b.text.trim());
   const labels = labelled ? paragraphs.map((_, i) => letter(i)) : [];
-  const pickerLetters = labels.length ? labels : ["A", "B", "C", "D", "E", "F", "G"];
+  const pickerLetters = paragraphs.length
+  ? paragraphs.map((_, i) => letter(i))
+  : ["A", "B", "C", "D", "E", "F", "G"];
   const wordCount = paragraphs.reduce((n, b) => n + b.text.trim().split(/\s+/).length, 0);
 
   const startNumbers = useMemo(() => {
