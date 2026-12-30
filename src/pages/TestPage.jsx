@@ -569,6 +569,7 @@ export default function TestPage() {
           </React.Fragment>
         );
       });
+    }
 
     const marks = markedWords
       .filter((m) => m.passageId === passageId && m.block === blockIndex)
