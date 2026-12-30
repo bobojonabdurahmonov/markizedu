@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../api";
 import "./TestPage.css";
-import "./TestPage_review_styles.css";
 
 /* ───────── helpers: admin formatiga moslash ───────── */
 
