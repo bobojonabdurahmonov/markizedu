@@ -610,3 +610,27 @@
 .ap-json textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.5; }
 .ap-json-err { padding: 9px 12px; border: 1px solid var(--danger); border-radius: 8px; background: var(--danger-soft); font-size: 13px; }
 .ap-form .ap-file { margin: 0; color: var(--text); cursor: pointer; }
+
+.ap-answer-location {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--ap-border, #334155);
+  border-radius: 10px;
+}
+
+.ap-answer-location summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px;
+}
+
+.ap-answer-location-fields {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ap-answer-location-fields small {
+  opacity: 0.7;
+  line-height: 1.5;
+}
