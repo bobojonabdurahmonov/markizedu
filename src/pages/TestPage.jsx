@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../api";
 import "./TestPage.css";
+import "./TestPage_review_styles.css";
 
 /* ───────── helpers: admin formatiga moslash ───────── */
 
@@ -73,6 +74,8 @@ export default function TestPage() {
   const [warningMessage, setWarningMessage] = useState("");
   const [showWarning, setShowWarning] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [reviewData, setReviewData] = useState(null);
+  const [loadingReview, setLoadingReview] = useState(false);
   const [activePassageNumber, setActivePassageNumber] = useState(
     Number(passageNumber) || 1
   );
@@ -81,7 +84,10 @@ export default function TestPage() {
   const warningCountRef = useRef(0);
   const submitTestRef = useRef(null);
 
-  const passages = test?.passages || [];
+  // Review paytida backenddan kelgan maxsus passage ma'lumotlaridan foydalanamiz.
+  const passages = reviewing && reviewData?.passages
+    ? reviewData.passages
+    : test?.passages || [];
 
   const visiblePassages = isFull
     ? passages.filter((p) => Number(p.number) === activePassageNumber)
@@ -102,6 +108,120 @@ export default function TestPage() {
   ).length;
 
   const setAnswer = (id, value) => setAnswers((prev) => ({ ...prev, [id]: value }));
+
+  function getQuestionResult(questionId) {
+    return reviewData?.results?.[String(questionId)] || null;
+  }
+
+  function normalizeReviewAnswer(value) {
+    return String(value ?? "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+  }
+
+  function formatCorrectAnswer(value) {
+    if (Array.isArray(value)) return value.map((item) => String(item)).join(" / ");
+    if (value === null || value === undefined || value === "") return "—";
+    return String(value);
+  }
+
+  function isCorrectOption(question, optionKey) {
+    const correct = Array.isArray(question.correct_answer)
+      ? question.correct_answer
+      : [question.correct_answer];
+    return correct.some(
+      (item) => normalizeReviewAnswer(item) === normalizeReviewAnswer(optionKey)
+    );
+  }
+
+  function renderReviewInfo(question) {
+    if (!reviewing) return null;
+    const questionResult = getQuestionResult(question.id);
+    if (!questionResult) return null;
+
+    const hasEvidence = Boolean(String(question.answer_location?.text || "").trim());
+
+    return (
+      <div className="rd-review-info">
+        <span className={`rd-review-status ${questionResult.correct ? "is-correct" : "is-wrong"}`}>
+          {questionResult.correct ? "✓ Correct" : "✕ Incorrect"}
+        </span>
+        {!questionResult.correct && (
+          <span className="rd-review-correct-answer">
+            Correct answer: <strong>{formatCorrectAnswer(question.correct_answer)}</strong>
+          </span>
+        )}
+        {hasEvidence ? (
+          <button
+            type="button"
+            className="rd-evidence-button"
+            onClick={() => scrollToEvidence(question)}
+          >
+            Find answer in passage ↗
+          </button>
+        ) : (
+          <span className="rd-evidence-missing">Evidence has not been added yet.</span>
+        )}
+      </div>
+    );
+  }
+
+  function renderInlineReviewInfo(question) {
+    if (!reviewing) return null;
+    const questionResult = getQuestionResult(question.id);
+    if (!questionResult) return null;
+
+    return (
+      <span className={`rd-inline-review ${questionResult.correct ? "is-correct" : "is-wrong"}`}>
+        {questionResult.correct
+          ? "✓ Correct"
+          : `✕ Correct answer: ${formatCorrectAnswer(question.correct_answer)}`}
+      </span>
+    );
+  }
+
+  function scrollToEvidence(question) {
+    if (isFull) {
+      setActivePassageNumber(Number(question.passage.number));
+    }
+
+    window.setTimeout(() => {
+      const evidenceElement = document.getElementById(`rd-evidence-${question.id}`);
+      const passageElement = document.getElementById(`rd-passage-${question.passage.id}`);
+      const target = evidenceElement || passageElement;
+
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (!evidenceElement) {
+        setError("Evidence matni passage ichidan topilmadi. Admin paneldagi answer_location.text qiymatini tekshiring.");
+      } else {
+        setError("");
+      }
+    }, 150);
+  }
+
+  async function openReview() {
+    if (!result?.attempt_id || loadingReview) {
+      if (!result?.attempt_id) setError("Attempt ID topilmadi. Review ma'lumotlarini yuklab bo'lmadi.");
+      return;
+    }
+
+    setLoadingReview(true);
+    setError("");
+
+    try {
+      const response = await api.get(`reading/attempts/${result.attempt_id}/review/`);
+      const data = response.data;
+      setReviewData(data);
+      setAnswers(data.answers || {});
+      setActivePassageNumber(Number(data.passages?.[0]?.number) || Number(passageNumber) || 1);
+      setReviewing(true);
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+        "Review ma'lumotlarini yuklashda xatolik yuz berdi. Backend endpoint va URL ni tekshiring."
+      );
+    } finally {
+      setLoadingReview(false);
+    }
+  }
 
   /* ───────── start / countdown ───────── */
   async function handleStartTest() {
@@ -382,6 +502,68 @@ export default function TestPage() {
 
   /* ───────── passage render ───────── */
   function renderBlockText(passageId, blockIndex, text) {
+    if (reviewing) {
+      const passage = passages.find((item) => Number(item.id) === Number(passageId));
+      const blocks = passage ? parsePassageContent(passage.content) : [];
+      const currentBlock = blocks[blockIndex];
+
+      const evidenceRanges = questions
+        .filter((question) => Number(question.passage.id) === Number(passageId))
+        .map((question) => {
+          const location = question.answer_location || {};
+          const targetText = String(location.text || "").trim();
+          if (!targetText || currentBlock?.type !== "paragraph") return null;
+
+          const expectedParagraph = String(location.paragraph || "").trim().toUpperCase();
+          if (
+            expectedParagraph &&
+            currentBlock.label &&
+            /^[A-Z]$/.test(expectedParagraph) &&
+            expectedParagraph !== currentBlock.label
+          ) {
+            return null;
+          }
+
+          const start = text.toLocaleLowerCase().indexOf(targetText.toLocaleLowerCase());
+          if (start < 0) return null;
+
+          return {
+            start,
+            end: start + targetText.length,
+            questionId: question.id,
+            questionNumber: question.number,
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.start - b.start || a.end - b.end);
+
+      if (!evidenceRanges.length) return text;
+
+      const parts = [];
+      let cursor = 0;
+
+      evidenceRanges.forEach((range) => {
+        // Bir-birining ustiga tushgan evidence'larni JSX ichida chalkashtirmaymiz.
+        if (range.start < cursor || range.end > text.length) return;
+
+        parts.push(text.slice(cursor, range.start));
+        parts.push(
+          <mark
+            key={`evidence-${range.questionId}`}
+            id={`rd-evidence-${range.questionId}`}
+            className="rd-evidence-highlight"
+            title={`Question ${range.questionNumber} answer evidence`}
+          >
+            {text.slice(range.start, range.end)}
+          </mark>
+        );
+        cursor = range.end;
+      });
+
+      parts.push(text.slice(cursor));
+      return parts;
+    }
+
     const marks = markedWords
       .filter((m) => m.passageId === passageId && m.block === blockIndex)
       .sort((a, b) => a.start - b.start);
@@ -423,18 +605,21 @@ export default function TestPage() {
   /* ───────── question render ───────── */
   function renderInlineInput(question, extraClass = "") {
     return (
-      <input
-        id={`q-${question.id}`}
-        className={`rd-sentence-input ${extraClass}`}
-        type="text"
-        value={answers[question.id] ?? ""}
-        readOnly={reviewing}
-        disabled={reviewing}
-        autoComplete="off"
-        aria-label={`Question ${question.number} answer`}
-        placeholder={String(question.number)}
-        onChange={(e) => setAnswer(question.id, e.target.value)}
-      />
+      <>
+        <input
+          id={`q-${question.id}`}
+          className={`rd-sentence-input ${extraClass}`}
+          type="text"
+          value={answers[question.id] ?? ""}
+          readOnly={reviewing}
+          disabled={reviewing}
+          autoComplete="off"
+          aria-label={`Question ${question.number} answer`}
+          placeholder={String(question.number)}
+          onChange={(e) => setAnswer(question.id, e.target.value)}
+        />
+        {renderInlineReviewInfo(question)}
+      </>
     );
   }
 
@@ -496,7 +681,13 @@ export default function TestPage() {
             const showKey = key !== text;
             return (
               <label
-                className={`rd-radio-option ${current === key ? "rd-checked" : ""}`}
+                className={`rd-radio-option ${current === key ? "rd-checked" : ""} ${
+                  reviewing && isCorrectOption(question, key) ? "rd-review-correct-option" : ""
+                } ${
+                  reviewing && current === key && !isCorrectOption(question, key)
+                    ? "rd-review-wrong-option"
+                    : ""
+                }`}
                 key={i}
               >
                 <input
@@ -513,6 +704,7 @@ export default function TestPage() {
             );
           })}
         </div>
+        {renderReviewInfo(question)}
       </div>
     );
   }
@@ -527,6 +719,7 @@ export default function TestPage() {
         </label>
         <select
           id={`q-${question.id}`}
+          className={reviewing ? "rd-review-select" : ""}
           value={answers[question.id] ?? ""}
           disabled={reviewing}
           onChange={(e) => setAnswer(question.id, e.target.value)}
@@ -538,6 +731,7 @@ export default function TestPage() {
             </option>
           ))}
         </select>
+        {renderReviewInfo(question)}
       </div>
     );
   }
@@ -558,6 +752,7 @@ export default function TestPage() {
           onChange={(e) => setAnswer(question.id, e.target.value)}
           placeholder="Type your answer..."
         />
+        {renderReviewInfo(question)}
       </div>
     );
   }
@@ -670,10 +865,16 @@ export default function TestPage() {
                   : "Natija bazaga muvaffaqiyatli saqlandi"}
           </div>
 
+          {error && <div className="rd-error rd-res-error">{error}</div>}
+
           <div className="rd-res-actions">
-            <button className="rd-res-review-btn" onClick={() => setReviewing(true)}>
+            <button
+              className="rd-res-review-btn"
+              onClick={openReview}
+              disabled={loadingReview}
+            >
               <span>⌕</span>
-              Review my answers
+              {loadingReview ? "Loading review..." : "Review my answers"}
               <span className="rd-res-arrow">→</span>
             </button>
 
@@ -725,8 +926,8 @@ export default function TestPage() {
 
         <div className="rd-header-right">
           <div className={`rd-clock ${remaining < 300 ? "rd-urgent" : ""}`}>
-            <span className="rd-clock-label">TIME REMAINING</span>
-            <strong>{formatTime(remaining)}</strong>
+            <span className="rd-clock-label">{reviewing ? "REVIEW MODE" : "TIME REMAINING"}</span>
+            <strong>{reviewing ? "—" : formatTime(remaining)}</strong>
           </div>
 
           <button
@@ -787,7 +988,7 @@ export default function TestPage() {
       <div className="rd-workspace">
         <section className="rd-reading-pane" style={{ width: `${split}%` }}>
           {visiblePassages.map((passage) => (
-            <article className="rd-reading-content" key={passage.id}>
+            <article className="rd-reading-content" id={`rd-passage-${passage.id}`} key={passage.id}>
               <div className="rd-pane-heading">
                 <div className="rd-pane-left">
                   {isFull && (
@@ -818,7 +1019,9 @@ export default function TestPage() {
 
               <div
                 className={`rd-reading-text rd-font-${fontSize}`}
-                onContextMenu={(event) => handlePassageContextMenu(event, passage)}
+                onContextMenu={(event) => {
+                  if (!reviewing) handlePassageContextMenu(event, passage);
+                }}
               >
                 {renderPassage(passage)}
               </div>
@@ -929,7 +1132,7 @@ export default function TestPage() {
         </div>
       </footer>
 
-      {markMenu && (
+      {markMenu && !reviewing && (
         <>
           <div
             className="rd-mark-dismiss"
@@ -955,7 +1158,7 @@ export default function TestPage() {
         </>
       )}
 
-      {showWarning && (
+      {showWarning && !reviewing && (
         <div className="rd-warning-overlay">
           <div className={`rd-warning-modal ${warningCount >= 2 ? "rd-warning-danger" : ""}`}>
             <div className="rd-warning-icon">{warningCount >= 2 ? "⛔" : "⚠️"}</div>
